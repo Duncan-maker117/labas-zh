@@ -23,6 +23,7 @@ import { Route as GenerateRouteImport } from './routes/generate'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as CpnsRouteImport } from './routes/cpns'
+import { Route as CommunityRouteImport } from './routes/community'
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as BankRouteImport } from './routes/bank'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
@@ -123,6 +124,11 @@ const DashboardRoute = DashboardRouteImport.update({
 const CpnsRoute = CpnsRouteImport.update({
   id: '/cpns',
   path: '/cpns',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CommunityRoute = CommunityRouteImport.update({
+  id: '/community',
+  path: '/community',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogRoute = BlogRouteImport.update({
@@ -289,6 +295,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/bank': typeof BankRoute
   '/blog': typeof BlogRouteWithChildren
+  '/community': typeof CommunityRoute
   '/cpns': typeof CpnsRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -334,6 +341,7 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/analytics': typeof AnalyticsRoute
   '/bank': typeof BankRoute
+  '/community': typeof CommunityRoute
   '/cpns': typeof CpnsRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -381,6 +389,7 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/bank': typeof BankRoute
   '/blog': typeof BlogRouteWithChildren
+  '/community': typeof CommunityRoute
   '/cpns': typeof CpnsRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/forgot-password': typeof ForgotPasswordRoute
@@ -430,6 +439,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/bank'
     | '/blog'
+    | '/community'
     | '/cpns'
     | '/dashboard'
     | '/forgot-password'
@@ -475,6 +485,7 @@ export interface FileRouteTypes {
     | '/$'
     | '/analytics'
     | '/bank'
+    | '/community'
     | '/cpns'
     | '/dashboard'
     | '/forgot-password'
@@ -521,6 +532,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/bank'
     | '/blog'
+    | '/community'
     | '/cpns'
     | '/dashboard'
     | '/forgot-password'
@@ -569,6 +581,7 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   BankRoute: typeof BankRoute
   BlogRoute: typeof BlogRouteWithChildren
+  CommunityRoute: typeof CommunityRoute
   CpnsRoute: typeof CpnsRouteWithChildren
   DashboardRoute: typeof DashboardRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
@@ -686,6 +699,13 @@ declare module '@tanstack/react-router' {
       path: '/cpns'
       fullPath: '/cpns'
       preLoaderRoute: typeof CpnsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/community': {
+      id: '/community'
+      path: '/community'
+      fullPath: '/community'
+      preLoaderRoute: typeof CommunityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blog': {
@@ -993,6 +1013,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   BankRoute: BankRoute,
   BlogRoute: BlogRouteWithChildren,
+  CommunityRoute: CommunityRoute,
   CpnsRoute: CpnsRouteWithChildren,
   DashboardRoute: DashboardRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,

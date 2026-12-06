@@ -31,6 +31,7 @@ import {
 import "flag-icons/css/flag-icons.min.css";
 import type { Step } from "react-joyride";
 import { useLocale } from "@/lib/locale";
+import { useStudyActivityStore } from "@/stores/study-activity";
 
 const MAX_PARALLEL = 3;
 
@@ -122,6 +123,25 @@ export function RouteComponent() {
   const [questionCount, setQuestionCount] = useState(5);
   const [weaknessAlign, setWeaknessAlign] = useState(75);
   const [mode, setMode] = useState<"quick" | "agentic">("quick");
+  const setStudyActivity = useStudyActivityStore((s) => s.setActivity);
+  const clearStudyActivity = useStudyActivityStore((s) => s.clearActivity);
+
+  useEffect(() => {
+    const primarySection = selectedSections[0] ?? null;
+    setStudyActivity({
+      examTypeId: examType,
+      sectionTypeId: primarySection,
+      activityLabel: isGenerating ? `${examType} · AI 出题中` : `${examType} · AI 专项训练`,
+      progressSummary: `计划生成 ${questionCount} 题`,
+      isStudying: true,
+    });
+  }, [examType, selectedSections, questionCount, isGenerating, setStudyActivity]);
+
+  useEffect(() => {
+    return () => {
+      clearStudyActivity();
+    };
+  }, [clearStudyActivity]);
 
   useEffect(() => {
     setSelectedFormats((prev) => {

@@ -1,6 +1,7 @@
 import { LocalizedText, LocalizedValue } from "@/components/ui/LocalizedText";
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { authClient } from "@/lib/auth-client";
 import { trpc } from "@/utils/trpc";
@@ -25,7 +26,23 @@ function MeComponent() {
   const { session } = Route.useRouteContext();
   const userId = session.data?.user.id ?? "";
 
+  const queryClient = useQueryClient();
   const profile = useQuery(trpc.profile.getById.queryOptions({ userId }));
+  const studyStatusQuery = useQuery(trpc.community.getMyStatus.queryOptions());
+  const updatePrivacyMutation = useMutation({
+    ...trpc.community.updatePrivacy.mutationOptions(),
+    onSuccess: (res) => {
+      toast.success(
+        res.showOnStudyMap
+          ? "已恢复在学习地图公开显示"
+          : "已开启隐身学习，不会在地图公开头像与城市",
+      );
+      void queryClient.invalidateQueries({ queryKey: [["community"]] });
+    },
+    onError: () => {
+      toast.error("保存学习隐私设置失败，请重试");
+    },
+  });
   const updateMutation = useMutation(trpc.profile.update.mutationOptions());
 
   const [isEditing, setIsEditing] = useState(false);
@@ -151,6 +168,59 @@ function MeComponent() {
               >
                 <MaterialIcon name="face" className="mr-2" />
                 <LocalizedText source={"Ganti Avatar"} />
+              </Button>
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Study Map Privacy Card */}
+      <Card className="clay-shadow bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[var(--radius-xl)] mb-8">
+        <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <MaterialIcon name="public" className="text-lg text-[var(--matcha-600)]" />
+              <h2 className="text-base font-headline font-bold text-[var(--clay-black)]">
+                实时学习广场隐私设置
+              </h2>
+            </div>
+            <p className="text-xs text-[var(--warm-charcoal)]">
+              系统仅展示城市行政中心位置，绝不公开真实 IP；今日已专注{" "}
+              <strong className="text-[var(--clay-black)]">
+                {studyStatusQuery.data?.todayMinutes ?? 0} 分钟
+              </strong>
+              {studyStatusQuery.data?.city ? ` · 当前识别城市：${studyStatusQuery.data.city}` : ""}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={updatePrivacyMutation.isPending || studyStatusQuery.isLoading}
+              onClick={() => {
+                const next = !(studyStatusQuery.data?.showOnStudyMap ?? true);
+                updatePrivacyMutation.mutate({
+                  showOnStudyMap: next,
+                  countInAnonymousTotal: true,
+                });
+              }}
+              className={`rounded-[var(--radius-lg)] border-2 text-xs ${
+                studyStatusQuery.data?.showOnStudyMap === false
+                  ? "border-[var(--pomegranate-400)]/50 bg-[var(--pomegranate-50)] text-[var(--pomegranate-600)]"
+                  : "border-[var(--matcha-400)] bg-[var(--matcha-50)] text-[var(--matcha-800)]"
+              }`}
+            >
+              <MaterialIcon
+                name={studyStatusQuery.data?.showOnStudyMap === false ? "visibility_off" : "visibility"}
+                className="text-sm mr-1.5"
+              />
+              {studyStatusQuery.data?.showOnStudyMap === false
+                ? "隐身学习中（点击公开）"
+                : "公开学习中（点击隐身）"}
+            </Button>
+            <Link to="/community">
+              <Button size="sm" variant="outline" className="rounded-[var(--radius-lg)] border-2 border-[var(--oat-border)] text-xs">
+                进入学习广场
               </Button>
             </Link>
           </div>

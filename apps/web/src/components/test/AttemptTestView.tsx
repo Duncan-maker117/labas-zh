@@ -17,6 +17,7 @@ import { FloatingNav } from "./attempt/FloatingNav";
 import { ResizableSplitPanel } from "./ResizableSplitPanel";
 import { FinishDialog } from "./attempt/FinishDialog";
 import { AbandonDialog } from "./attempt/AbandonDialog";
+import { useStudyActivityStore } from "@/stores/study-activity";
 
 interface AttemptTestViewProps {
   error?: string | null;
@@ -186,6 +187,39 @@ export function AttemptTestView({
   const isRtl = examType === "TOAFL";
   const useFurigana = examType === "JLPT" || examType === "TOPIK";
   const isCpns = pkg.examTypeId === "CPNS";
+
+  const setStudyActivity = useStudyActivityStore((s) => s.setActivity);
+  const clearStudyActivity = useStudyActivityStore((s) => s.clearActivity);
+
+  useEffect(() => {
+    const secId = currentSection?.sectionTypeId ?? null;
+    const secName = secId ? sectionLabel(secId, ui, { examType: pkg.examTypeId }) : null;
+    const examLabel = pkg.examTypeName || pkg.examTypeId || "外语练习";
+    setStudyActivity({
+      examTypeId: pkg.examTypeId ?? null,
+      sectionTypeId: secId,
+      activityLabel: secName ? `${examLabel} · ${secName}` : examLabel,
+      progressSummary:
+        totalQuestions > 0
+          ? `已完成 ${answeredCount}/${totalQuestions} 题`
+          : "套题练习中",
+      isStudying: !isFinished,
+    });
+  }, [
+    pkg.examTypeId,
+    pkg.examTypeName,
+    currentSection?.sectionTypeId,
+    answeredCount,
+    totalQuestions,
+    isFinished,
+    setStudyActivity,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      clearStudyActivity();
+    };
+  }, [clearStudyActivity]);
 
   // If user picks an answer before attempt.getById finishes, persist once sectionResultId exists
   const flushKeyRef = useRef<string | null>(null);

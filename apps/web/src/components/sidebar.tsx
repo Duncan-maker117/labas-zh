@@ -53,6 +53,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Track",
     items: [
+      { to: "/community", label: "学习广场", icon: "public" },
       { to: "/analytics", label: "Analytics", icon: "analytics" },
       { to: "/leaderboard", label: "Klasemen", icon: "leaderboard" },
       { to: "/pricing", label: "会员中心", icon: "workspace_premium" },
@@ -147,7 +148,7 @@ export function Sidebar() {
                 </p>
               )}
               {group.items.map((item) => {
-                const translatedLabel = item.to === "/dashboard" ? t("dashboard") : item.to === "/generate" ? t("generate") : item.to === "/jobs" ? t("jobs") : item.to === "/bank" ? t("bank") : item.to === "/packages" ? t("packages") : item.to === "/history" ? t("history") : item.to === "/analytics" ? t("analytics") : item.to === "/leaderboard" ? t("leaderboard") : item.label;
+                const translatedLabel = item.to === "/dashboard" ? t("dashboard") : item.to === "/generate" ? t("generate") : item.to === "/jobs" ? t("jobs") : item.to === "/bank" ? t("bank") : item.to === "/packages" ? t("packages") : item.to === "/history" ? t("history") : item.to === "/community" ? t("community") : item.to === "/analytics" ? t("analytics") : item.to === "/leaderboard" ? t("leaderboard") : item.label;
                 const localizedItem = { ...item, label: translatedLabel };
                 const isActive =
                   location.pathname === item.to ||
@@ -345,7 +346,7 @@ export function Sidebar() {
                       }`}
                     >
                       <NavIcon name={item.icon} />
-                      <span className="text-sm font-medium">{item.to === "/dashboard" ? t("dashboard") : item.to === "/generate" ? t("generate") : item.to === "/jobs" ? t("jobs") : item.to === "/bank" ? t("bank") : item.to === "/packages" ? t("packages") : item.to === "/history" ? t("history") : item.to === "/analytics" ? t("analytics") : item.to === "/leaderboard" ? t("leaderboard") : item.label}</span>
+                      <span className="text-sm font-medium">{item.to === "/dashboard" ? t("dashboard") : item.to === "/generate" ? t("generate") : item.to === "/jobs" ? t("jobs") : item.to === "/bank" ? t("bank") : item.to === "/packages" ? t("packages") : item.to === "/history" ? t("history") : item.to === "/community" ? t("community") : item.to === "/analytics" ? t("analytics") : item.to === "/leaderboard" ? t("leaderboard") : item.label}</span>
                     </Link>
                   );
                 })}

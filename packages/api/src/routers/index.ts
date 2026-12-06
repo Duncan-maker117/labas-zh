@@ -17,6 +17,7 @@ import { announcementRouter } from "./announcement";
 import { passageRouter } from "./passage";
 import { blogRouter } from "./blog";
 import { billingRouter } from "./billing";
+import { communityRouter } from "./community";
 
 export const appRouter = router({
   healthCheck: publicProcedure.query(() => {
@@ -46,6 +47,7 @@ export const appRouter = router({
   passage: passageRouter,
   blog: blogRouter,
   billing: billingRouter,
+  community: communityRouter,
 });
 
 export type AppRouter = typeof appRouter;

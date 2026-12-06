@@ -9,6 +9,7 @@ import { Sidebar } from "@/components/sidebar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { useSidebar } from "@/hooks/use-sidebar";
 import { GlobalGenerationProgress } from "@/components/generate/GlobalGenerationProgress";
+import { StudyHeartbeatMount } from "@/components/community/StudyHeartbeatMount";
 import { AppModeProvider } from "@/lib/app-mode";
 import { LocaleProvider } from "@/lib/locale";
 import { BRAND } from "@/lib/brand";
@@ -124,7 +125,12 @@ function RootComponent() {
             </main>
           </div>
         )}
-        {shell !== "public" && <GlobalGenerationProgress />}
+        {shell !== "public" && (
+          <>
+            <GlobalGenerationProgress />
+            <StudyHeartbeatMount enabled />
+          </>
+        )}
         <Toaster richColors />
       </AppModeProvider>
         </LocaleProvider>

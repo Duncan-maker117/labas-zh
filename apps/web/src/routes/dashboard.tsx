@@ -48,6 +48,13 @@ function HomeComponent() {
   );
   const billingStatus = useQuery(trpc.billing.getStatus.queryOptions());
   const billing = billingStatus.data;
+  const communitySummaryQuery = useQuery({
+    ...trpc.community.getPublicSummary.queryOptions(),
+    refetchInterval: 30_000,
+  });
+  const communitySummary = communitySummaryQuery.data;
+  const myStudyStatusQuery = useQuery(trpc.community.getMyStatus.queryOptions());
+  const myStudyStatus = myStudyStatusQuery.data;
 
   const stats = overview.data;
   const attempts = recentAttempts.data?.attempts ?? [];
@@ -70,7 +77,7 @@ function HomeComponent() {
 
       {/* Daily Quota & Membership Bar */}
       {billing && (
-        <Card className="mb-8 clay-shadow bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[var(--radius-xl)]">
+        <Card className="mb-4 clay-shadow bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[var(--radius-xl)]">
           <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <span
@@ -117,6 +124,39 @@ function HomeComponent() {
           </CardContent>
         </Card>
       )}
+
+      {/* Live Study Community Strip */}
+      <Link to="/community" className="block mb-8 group">
+        <Card className="clay-hover bg-[var(--matcha-50)] border-2 border-[var(--matcha-300)] rounded-[var(--radius-xl)] transition-colors group-hover:border-[var(--matcha-500)]">
+          <CardContent className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-[var(--clay-black)]">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[var(--matcha-800)]">
+                <span className="size-2.5 rounded-full bg-[var(--matcha-600)] animate-pulse" />
+                实时自习室
+              </span>
+              <span>
+                当前{" "}
+                <strong className="text-[var(--matcha-800)]">
+                  {communitySummary?.onlineCount ?? 0}
+                </strong>{" "}
+                人正在一起学习
+                {(communitySummary?.todayActiveCount ?? 0) > 0 &&
+                  ` · 今日累计 ${communitySummary?.todayActiveCount} 位学友 · 覆盖 ${communitySummary?.cityCount ?? 0} 座城市`}
+              </span>
+              {myStudyStatus && (
+                <span className="px-2 py-0.5 rounded-full bg-[var(--pure-white)] border border-[var(--oat-border)] text-xs text-[var(--warm-charcoal)]">
+                  今日已专注 {myStudyStatus.todayMinutes} 分钟
+                  {myStudyStatus.showOnStudyMap === false ? "（隐身中）" : ""}
+                </span>
+              )}
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--matcha-800)] group-hover:translate-x-0.5 transition-transform shrink-0">
+              查看中国 / 世界学习地图
+              <MaterialIcon name="arrow_forward" className="text-sm" />
+            </span>
+          </CardContent>
+        </Card>
+      </Link>
 
       {/* Quick Start Banner for New Users */}
       {isNewUser && (

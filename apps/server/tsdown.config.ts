@@ -6,4 +6,5 @@ export default defineConfig({
   outDir: "./dist",
   clean: true,
   noExternal: [/@labas\/.*/],
+  external: ["ip2region", /^ip2region\//],
 });
