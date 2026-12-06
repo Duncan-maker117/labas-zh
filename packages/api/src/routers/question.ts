@@ -6,6 +6,7 @@ import { question, examType, sectionType, user } from "@labas/db";
 import { paginationSchema, paginateDefaults } from "../lib/pagination";
 import { buildVisibilityCondition } from "../lib/visibility";
 import { assertOwnership } from "../lib/ownership";
+import { assertPassageOwnership } from "../lib/passage-access";
 import { throwNotFound } from "../lib/errors";
 
 const optionSchema = z.object({ key: z.string(), text: z.string() })
@@ -225,6 +226,9 @@ export const questionRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (input.passageId) {
+        await assertPassageOwnership(input.passageId, ctx.session.user.id);
+      }
       const [row] = await db
         .insert(question)
         .values({
@@ -257,6 +261,9 @@ export const questionRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const { id, ...data } = input;
+      if (data.passageId) {
+        await assertPassageOwnership(data.passageId, ctx.session.user.id);
+      }
       const [row] = await db
         .update(question)
         .set(data)

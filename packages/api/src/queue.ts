@@ -289,7 +289,7 @@ async function createSharedPassages(
     const [existing] = await db
       .select({ id: passage.id })
       .from(passage)
-      .where(eq(passage.text, text))
+      .where(and(eq(passage.text, text), eq(passage.creatorUserId, userId)))
       .limit(1);
 
     if (existing) {

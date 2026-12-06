@@ -16,7 +16,7 @@ const joyrideStyles: Record<string, CSSProperties> = {
   buttonSkip: { color: "var(--warm-charcoal)", fontSize: "14px", fontWeight: 500 },
   tooltipContainer: { textAlign: "left" },
   tooltipContent: { fontSize: "14px", lineHeight: "1.6", padding: "8px 0" },
-  tooltipTitle: { fontSize: "18px", fontWeight: 700, fontFamily: "Manrope, sans-serif" },
+  tooltipTitle: { fontSize: "18px", fontWeight: 700, fontFamily: "var(--font-headline)" },
 };
 
 const joyrideLocales = {

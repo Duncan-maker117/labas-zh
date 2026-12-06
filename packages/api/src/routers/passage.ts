@@ -4,11 +4,14 @@ import { router, protectedProcedure, publicProcedure } from "../index";
 import { db } from "@labas/db";
 import { passage, question, examType, sectionType, user } from "@labas/db";
 import { paginationSchema, paginateDefaults } from "../lib/pagination";
+import { buildVisibilityCondition } from "../lib/visibility";
+import { buildPassageVisibilityCondition } from "../lib/passage-access";
 
 export const passageRouter = router({
   getById: publicProcedure
     .input(z.object({ id: z.string().uuid() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      const userId = ctx.session?.user.id;
       const [row] = await db
         .select({
           id: passage.id,
@@ -27,7 +30,7 @@ export const passageRouter = router({
         .leftJoin(examType, eq(passage.examTypeId, examType.id))
         .leftJoin(sectionType, eq(passage.sectionTypeId, sectionType.id))
         .leftJoin(user, eq(passage.creatorUserId, user.id))
-        .where(eq(passage.id, input.id))
+        .where(and(eq(passage.id, input.id), buildPassageVisibilityCondition(userId)))
         .limit(1);
 
       return row ?? null;
@@ -43,9 +46,10 @@ export const passageRouter = router({
         })
         .optional(),
     )
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      const userId = ctx.session?.user.id;
       const { limit, offset } = paginateDefaults(input);
-      const conditions = [];
+      const conditions = [buildPassageVisibilityCondition(userId)];
 
       if (input?.search) {
         const pattern = `%${input.search}%`;
@@ -57,7 +61,11 @@ export const passageRouter = router({
         conditions.push(ne(passage.examTypeId, "CPNS"));
       }
 
-      const where = conditions.length > 0 ? and(...conditions) : undefined;
+      const where = and(...conditions);
+      const questionVisibility = buildVisibilityCondition(question, userId);
+      const questionJoinCondition = questionVisibility
+        ? and(eq(passage.id, question.passageId), questionVisibility)
+        : eq(passage.id, question.passageId);
 
       const rows = await db
         .select({
@@ -71,13 +79,13 @@ export const passageRouter = router({
           examTypeName: examType.name,
           sectionTypeName: sectionType.name,
           creatorName: user.name,
-          questionCount: sql<number>`COUNT(${question.id})`,
+          questionCount: sql<number>`COUNT(${question.id})::int`,
         })
         .from(passage)
         .leftJoin(examType, eq(passage.examTypeId, examType.id))
         .leftJoin(sectionType, eq(passage.sectionTypeId, sectionType.id))
         .leftJoin(user, eq(passage.creatorUserId, user.id))
-        .leftJoin(question, eq(passage.id, question.passageId))
+        .leftJoin(question, questionJoinCondition)
         .where(where)
         .groupBy(
           passage.id,
@@ -92,7 +100,7 @@ export const passageRouter = router({
       const [countResult] = await db
         .select({ count: sql<number>`count(*)` })
         .from(passage)
-        .where(where ?? undefined);
+        .where(where);
 
       return { passages: rows, total: Number(countResult?.count ?? 0) };
     }),

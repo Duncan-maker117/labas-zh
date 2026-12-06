@@ -10,6 +10,7 @@ import { throwNotFound, throwForbidden, throwBadRequest } from "../lib/errors";
 import { resolveGenerationInput } from "../lib/generation-config";
 import { decryptApiKey } from "../lib/encryption";
 import { isUserSuspended } from "../lib/credit";
+import { assertPassageOwnership } from "../lib/passage-access";
 
 const generateInputSchema = generationInputSchema.extend({
   apiKeyConfig: generationInputSchema.shape.apiKeyConfig.optional(),
@@ -363,6 +364,15 @@ export const aiRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const passageIds = [...new Set(
+        input.questions
+          .map((q) => q.passageId)
+          .filter((id): id is string => Boolean(id)),
+      )];
+      for (const passageId of passageIds) {
+        await assertPassageOwnership(passageId, ctx.session.user.id);
+      }
+
       const created = await db
         .insert(question)
         .values(
