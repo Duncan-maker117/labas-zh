@@ -78,6 +78,13 @@
       "when": 1792889102554,
       "tag": "0010_military_glorian",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796565245339,
+      "tag": "0011_old_secret_warriors",
+      "breakpoints": true
     }
   ]
 }

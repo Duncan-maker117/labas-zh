@@ -3,6 +3,7 @@ import { db, creditTransaction, generationJob, user, userCredit } from "@labas/d
 import type { GenerationInput } from "@labas/ai/schemas";
 import { encryptApiKey } from "./encryption";
 import { throwBadRequest, throwForbidden } from "./errors";
+import { consumeDailyAiQuotaInTx, getActiveSubscription } from "./entitlement";
 import { generationTokenBudget, PLATFORM_DAILY_LIMIT, PLATFORM_MAX_QUESTIONS, PLATFORM_USER_DAILY_LIMIT } from "./generation-policy";
 
 export type PlatformGenerationInput = GenerationInput & {
@@ -21,7 +22,9 @@ export async function assertDailyAiBudget(tx: Parameters<Parameters<typeof db.tr
     inArray(creditTransaction.type, ["generation_reserve", "generation_settlement"]),
     or(gte(creditTransaction.createdAt, since), sql`${creditTransaction.type} = 'generation_reserve' and not exists (select 1 from credit_transaction settled where settled.type = 'generation_settlement' and settled.description = ${creditTransaction.description})`),
   ));
-  if (Number(usage?.personal ?? 0) + budget > PLATFORM_USER_DAILY_LIMIT) throwBadRequest("Daily AI allowance reached. Try again tomorrow");
+  const activeSub = await getActiveSubscription(tx, userId);
+  const personalDailyLimit = activeSub ? PLATFORM_USER_DAILY_LIMIT * 4 : PLATFORM_USER_DAILY_LIMIT;
+  if (Number(usage?.personal ?? 0) + budget > personalDailyLimit) throwBadRequest("Daily AI allowance reached. Try again tomorrow");
   if (Number(usage?.total ?? 0) + budget > PLATFORM_DAILY_LIMIT) throwBadRequest("Platform AI daily allowance reached. Try again tomorrow");
 }
 
@@ -47,6 +50,7 @@ export async function createGenerationJob(userId: string, input: PlatformGenerat
       // Settled jobs use recorded consumption; unfinished reservations retain their
       // full upper limit, including cancelled jobs still stopping upstream work.
       await assertDailyAiBudget(tx, userId, budget);
+      await consumeDailyAiQuotaInTx(tx, userId);
       const [updated] = await tx.update(userCredit).set({ tokenBalance: sql`${userCredit.tokenBalance} - ${budget}` }).where(and(
         eq(userCredit.userId, userId), gte(userCredit.tokenBalance, budget),
       )).returning();

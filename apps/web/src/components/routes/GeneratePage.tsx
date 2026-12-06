@@ -3,6 +3,7 @@ import { ExamScope } from "@/components/exam/ExamScope";
 import { formatLabel } from "@/lib/format";
 import { defaultSectionFormat, supportsSectionFormat } from "@labas/ai/practice-policy";
 import { AiServiceCard } from "@/components/generate/AiServiceCard";
+import { UpgradeDialog, isQuotaErrorMessage, stripQuotaCode } from "@/components/billing/UpgradeDialog";
 import { aiServiceCopy, aiServiceError } from "@/lib/ai-service-copy";
 import { generationTokenBudget, PLATFORM_MAX_QUESTIONS } from "@labas/api/lib/generation-policy";
 import { LocalizedValue } from "@/components/ui/LocalizedText";
@@ -55,6 +56,9 @@ export function RouteComponent() {
   const myCredit = useQuery(
     { ...trpc.admin.getMyCredit.queryOptions(), refetchInterval: (query) => (query.state.data?.reservedAllowance ?? 0) > 0 ? 3000 : false },
   );
+  const billingStatus = useQuery(trpc.billing.getStatus.queryOptions());
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
   const hasFreeCredits = myCredit.data?.freeCreditsEnabled === true;
   const tokenBalance = myCredit.data?.tokenBalance ?? 0;
 
@@ -146,9 +150,16 @@ export function RouteComponent() {
     onSuccess: (data) => {
       addJob(data.jobId);
       void myCredit.refetch();
+      void billingStatus.refetch();
       setError(null);
     },
     onError: (err) => {
+      if (isQuotaErrorMessage(err.message)) {
+        setUpgradeReason(err.message);
+        setUpgradeOpen(true);
+        setError(stripQuotaCode(err.message));
+        return;
+      }
       setError(ui(aiServiceError(err.message, locale)));
     },
   });
@@ -275,6 +286,24 @@ export function RouteComponent() {
             <MaterialIcon name="looks_4" className="text-sm" />{ui("Buat paket dari Bank Soal")}</span>
         </div>
       </section>
+
+      {billingStatus.data && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-xl)] border-2 border-[var(--oat-border)] bg-[var(--pure-white)] px-5 py-3.5 clay-shadow">
+          <div className="flex flex-wrap items-center gap-3 text-sm text-[var(--clay-black)]">
+            <MaterialIcon name="auto_awesome" className="text-[var(--matcha-600)]" />
+            <span>
+              今日平台 AI 剩余次数：
+              <strong className="text-[var(--matcha-700)]">
+                {billingStatus.data.aiRemaining} / {billingStatus.data.aiLimit} 次
+              </strong>
+              （包含 AI 生成题目与作文/口语批改，每日 0 点重置）
+            </span>
+          </div>
+          <Link to="/pricing" className="text-xs font-bold text-[var(--matcha-700)] hover:underline">
+            {billingStatus.data.isMember ? "查看会员权益 →" : "升级会员提升次数 →"}
+          </Link>
+        </div>
+      )}
 
       <AiServiceCard
         usePlatform={useFreeCredits}
@@ -651,6 +680,15 @@ export function RouteComponent() {
         steps={locale === "zh-CN" ? generatePageStepsZh : locale === "en-US" ? generatePageStepsEn : generatePageSteps}
       />
       <TourHelpButton storageKey={GENERATE_TOUR_KEY} />
+      <UpgradeDialog
+        open={upgradeOpen}
+        onOpenChange={setUpgradeOpen}
+        reason={upgradeReason}
+        onRedeemed={() => {
+          void billingStatus.refetch();
+          void myCredit.refetch();
+        }}
+      />
     </div>
   );
 }

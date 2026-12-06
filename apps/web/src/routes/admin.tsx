@@ -25,6 +25,7 @@ const adminNavItems = [
   { to: "/admin/users", label: "Users", icon: "group" },
   { to: "/admin/featured", label: "Featured", icon: "star" },
   { to: "/admin/credits", label: "Credits", icon: "token" },
+  { to: "/admin/billing", label: "会员与兑换码", icon: "workspace_premium" },
   { to: "/admin/jobs", label: "Jobs", icon: "schedule" },
   { to: "/admin/moderation", label: "Moderation", icon: "shield" },
   { to: "/admin/settings", label: "Settings", icon: "settings" },

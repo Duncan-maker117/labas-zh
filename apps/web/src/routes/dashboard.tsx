@@ -46,6 +46,8 @@ function HomeComponent() {
   const blogPosts = useQuery(
     trpc.blog.posts.queryOptions({ perPage: 3 }, { enabled: env.VITE_BLOG_ENABLED }),
   );
+  const billingStatus = useQuery(trpc.billing.getStatus.queryOptions());
+  const billing = billingStatus.data;
 
   const stats = overview.data;
   const attempts = recentAttempts.data?.attempts ?? [];
@@ -57,7 +59,7 @@ function HomeComponent() {
   return (
     <div className="min-h-screen pt-8 pb-32 px-6 md:px-12 lg:px-16 max-w-6xl mx-auto bg-[var(--warm-cream)]">
       {/* Header */}
-      <section className="mb-8">
+      <section className="mb-6">
         <h1 className="text-4xl font-headline font-extrabold text-[var(--clay-black)] tracking-tight">
           {ui("Halo, ")}{session.data?.user.name ?? ui("Pengguna")}!
         </h1>
@@ -65,6 +67,56 @@ function HomeComponent() {
           {isNewUser ? ui("Siap mulai belajar? Pilih langkah di bawah ini.") : ui("Lanjutkan latihanmu!")}
         </p>
       </section>
+
+      {/* Daily Quota & Membership Bar */}
+      {billing && (
+        <Card className="mb-8 clay-shadow bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[var(--radius-xl)]">
+          <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                  billing.isMember
+                    ? "bg-[var(--matcha-300)] text-[var(--matcha-800)]"
+                    : "bg-[var(--oat-light)] text-[var(--warm-charcoal)]"
+                }`}
+              >
+                <MaterialIcon name="workspace_premium" className="text-sm" />
+                {billing.isMember ? billing.planName ?? "正式会员" : "免费体验用户"}
+              </span>
+              <span className="text-xs md:text-sm text-[var(--clay-black)] font-medium">
+                今日固定题库：
+                <strong className="text-[var(--matcha-700)]">
+                  {billing.practiceLimit === null
+                    ? "会员无限畅刷"
+                    : `剩余 ${billing.practiceRemaining} / ${billing.practiceLimit} 次`}
+                </strong>
+              </span>
+              <span className="text-[var(--oat-border)]">|</span>
+              <span className="text-xs md:text-sm text-[var(--clay-black)] font-medium">
+                今日平台 AI（生题/批改）：
+                <strong className="text-[var(--slushie-800)]">
+                  剩余 {billing.aiRemaining} / {billing.aiLimit} 次
+                </strong>
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link to="/packages">
+                <Button size="sm" variant="outline" className="rounded-[var(--radius-lg)]">
+                  直接刷题库
+                </Button>
+              </Link>
+              <Link to="/pricing">
+                <Button
+                  size="sm"
+                  className="bg-[var(--clay-black)] text-[var(--pure-white)] hover:bg-[var(--warm-charcoal)] rounded-[var(--radius-lg)]"
+                >
+                  {billing.isMember ? "会员续费 / 兑换码" : "升级会员 / 输兑换码"}
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Quick Start Banner for New Users */}
       {isNewUser && (

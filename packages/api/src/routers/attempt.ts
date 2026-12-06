@@ -18,6 +18,7 @@ import {
 } from "@labas/db";
 import { paginationSchema, paginateDefaults } from "../lib/pagination";
 import { assertOwnership } from "../lib/ownership";
+import { consumeDailyPracticeQuota } from "../lib/entitlement";
 import { throwNotFound, throwForbidden, throwBadRequest } from "../lib/errors";
 
 function normalizeAnswer(format: string, userAnswer: string, correctAnswer: string, isCaseSensitive = false): boolean {
@@ -212,6 +213,8 @@ export const attemptRouter = router({
       if (!pkg?.isPublic) {
         assertOwnership(pkg, userId, "Package");
       }
+
+      await consumeDailyPracticeQuota(userId);
 
       const sections = await db
         .select({

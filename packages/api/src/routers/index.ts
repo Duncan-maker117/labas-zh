@@ -16,6 +16,7 @@ import { webhookRouter } from "./webhook";
 import { announcementRouter } from "./announcement";
 import { passageRouter } from "./passage";
 import { blogRouter } from "./blog";
+import { billingRouter } from "./billing";
 
 export const appRouter = router({
   healthCheck: publicProcedure.query(() => {
@@ -44,6 +45,7 @@ export const appRouter = router({
   announcement: announcementRouter,
   passage: passageRouter,
   blog: blogRouter,
+  billing: billingRouter,
 });
 
 export type AppRouter = typeof appRouter;

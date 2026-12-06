@@ -1,5 +1,5 @@
 import { LocalizedText, LocalizedValue } from "@/components/ui/LocalizedText";
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { authClient } from "@/lib/auth-client";
@@ -11,6 +11,7 @@ import { Button } from "@labas/ui/components/button";
 import { Card, CardContent } from "@labas/ui/components/card";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 import { AttemptTestView } from "@/components/test/AttemptTestView";
+import { UpgradeDialog, isQuotaErrorMessage, stripQuotaCode } from "@/components/billing/UpgradeDialog";
 import { routeShell } from "@/lib/route-shell";
 
 export const Route = createFileRoute("/package/$id/take")({
@@ -29,6 +30,7 @@ function TakeTestComponent() {
   const { id: packageId } = Route.useParams();
   const navigate = useNavigate();
   const { setMode } = useAppMode();
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
 
   const packageQuery = useQuery(trpc.package.getById.queryOptions({ id: packageId }));
   const pkg = packageQuery.data;
@@ -83,6 +85,12 @@ function TakeTestComponent() {
     toggleMarkQuestion,
     startQuestionTimer,
   } = useTestSession(packageId, undefined, pkg?.estimatedDurationMin ?? undefined, packagesLink);
+
+  useEffect(() => {
+    if (isQuotaErrorMessage(startError)) {
+      setUpgradeOpen(true);
+    }
+  }, [startError]);
 
   const totalQuestions = pkg?.sections.reduce((sum: number, sec) => sum + sec.questions.length, 0) ?? 0;
   const answeredCount = Object.keys(answers).length;
@@ -191,8 +199,18 @@ function TakeTestComponent() {
           </Card>
 
           {startError && (
-            <div className="mb-4 p-4 rounded-[var(--radius-md)] bg-[var(--pomegranate-400)]/10 border-2 border-[var(--pomegranate-400)]/30 text-sm text-[var(--pomegranate-600)]">
-              {startError}
+            <div className="mb-4 p-4 rounded-[var(--radius-md)] bg-[var(--pomegranate-400)]/10 border-2 border-[var(--pomegranate-400)]/30 text-sm text-[var(--pomegranate-600)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span>{stripQuotaCode(startError)}</span>
+              {isQuotaErrorMessage(startError) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setUpgradeOpen(true)}
+                  className="shrink-0 bg-[var(--clay-black)] text-[var(--pure-white)] hover:bg-[var(--warm-charcoal)]"
+                >
+                  升级会员 / 输兑换码
+                </Button>
+              )}
             </div>
           )}
 
@@ -204,6 +222,11 @@ function TakeTestComponent() {
             <MaterialIcon name="play_arrow" />
             <span className="ml-2"><LocalizedValue value={startPending ? "Memulai..." : "Mulai Latihan"} /></span>
           </Button>
+          <UpgradeDialog
+            open={upgradeOpen}
+            onOpenChange={setUpgradeOpen}
+            reason={startError}
+          />
         </div>
       </div>
     );

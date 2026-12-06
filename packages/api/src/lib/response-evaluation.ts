@@ -1,4 +1,5 @@
 import { assertDailyAiBudget } from "./platform-generation";
+import { consumeDailyAiQuotaInTx } from "./entitlement";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db, answer, sectionResult, testAttempt, question, responseEvaluation, packageSection, sectionQuestion, userCredit, creditTransaction } from "@labas/db";
 import { assessResponse } from "@labas/ai/assessment";
@@ -79,6 +80,7 @@ export async function evaluateSavedResponse(userId: string, input: { answerId: s
     if (budget) {
       await tx.execute(sql`select pg_advisory_xact_lock(770012)`);
       await assertDailyAiBudget(tx, userId, budget);
+      await consumeDailyAiQuotaInTx(tx, userId);
     }
     const [record] = await tx.insert(responseEvaluation).values({ answerId: row.answerId, status: "running", claimId }).onConflictDoUpdate({ target: responseEvaluation.answerId, set: { status: "running", claimId, updatedAt: new Date() }, setWhere: eq(responseEvaluation.status, "failed") }).returning();
     if (!record) throwBadRequest("Assessment is already running; please refresh later");

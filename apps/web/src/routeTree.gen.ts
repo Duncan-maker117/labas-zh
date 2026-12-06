@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SetupAvatarRouteImport } from './routes/setup-avatar'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PackagesRouteImport } from './routes/packages'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as LoginRouteImport } from './routes/login'
@@ -48,6 +49,7 @@ import { Route as AdminModerationRouteImport } from './routes/admin.moderation'
 import { Route as AdminJobsRouteImport } from './routes/admin.jobs'
 import { Route as AdminFeaturedRouteImport } from './routes/admin.featured'
 import { Route as AdminCreditsRouteImport } from './routes/admin.credits'
+import { Route as AdminBillingRouteImport } from './routes/admin.billing'
 import { Route as AdminActivityRouteImport } from './routes/admin.activity'
 import { Route as PackageIdIndexRouteImport } from './routes/package.$id.index'
 import { Route as PackageIdTakeRouteImport } from './routes/package.$id.take'
@@ -63,6 +65,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/settings.lazy').then((d) => d.Route))
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PackagesRoute = PackagesRouteImport.update({
   id: '/packages',
   path: '/packages',
@@ -248,6 +255,11 @@ const AdminCreditsRoute = AdminCreditsRouteImport.update({
   path: '/credits',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminBillingRoute = AdminBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminActivityRoute = AdminActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
@@ -288,9 +300,11 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/me': typeof MeRoute
   '/packages': typeof PackagesRoute
+  '/pricing': typeof PricingRoute
   '/settings': typeof SettingsRoute
   '/setup-avatar': typeof SetupAvatarRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/billing': typeof AdminBillingRoute
   '/admin/credits': typeof AdminCreditsRoute
   '/admin/featured': typeof AdminFeaturedRoute
   '/admin/jobs': typeof AdminJobsRoute
@@ -331,9 +345,11 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/me': typeof MeRoute
   '/packages': typeof PackagesRoute
+  '/pricing': typeof PricingRoute
   '/settings': typeof SettingsRoute
   '/setup-avatar': typeof SetupAvatarRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/billing': typeof AdminBillingRoute
   '/admin/credits': typeof AdminCreditsRoute
   '/admin/featured': typeof AdminFeaturedRoute
   '/admin/jobs': typeof AdminJobsRoute
@@ -376,9 +392,11 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/me': typeof MeRoute
   '/packages': typeof PackagesRoute
+  '/pricing': typeof PricingRoute
   '/settings': typeof SettingsRoute
   '/setup-avatar': typeof SetupAvatarRoute
   '/admin/activity': typeof AdminActivityRoute
+  '/admin/billing': typeof AdminBillingRoute
   '/admin/credits': typeof AdminCreditsRoute
   '/admin/featured': typeof AdminFeaturedRoute
   '/admin/jobs': typeof AdminJobsRoute
@@ -423,9 +441,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/me'
     | '/packages'
+    | '/pricing'
     | '/settings'
     | '/setup-avatar'
     | '/admin/activity'
+    | '/admin/billing'
     | '/admin/credits'
     | '/admin/featured'
     | '/admin/jobs'
@@ -466,9 +486,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/me'
     | '/packages'
+    | '/pricing'
     | '/settings'
     | '/setup-avatar'
     | '/admin/activity'
+    | '/admin/billing'
     | '/admin/credits'
     | '/admin/featured'
     | '/admin/jobs'
@@ -510,9 +532,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/me'
     | '/packages'
+    | '/pricing'
     | '/settings'
     | '/setup-avatar'
     | '/admin/activity'
+    | '/admin/billing'
     | '/admin/credits'
     | '/admin/featured'
     | '/admin/jobs'
@@ -556,6 +580,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MeRoute: typeof MeRoute
   PackagesRoute: typeof PackagesRoute
+  PricingRoute: typeof PricingRoute
   SettingsRoute: typeof SettingsRoute
   SetupAvatarRoute: typeof SetupAvatarRoute
   AttemptIdRoute: typeof AttemptIdRoute
@@ -577,6 +602,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/packages': {
@@ -838,6 +870,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCreditsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/billing': {
+      id: '/admin/billing'
+      path: '/billing'
+      fullPath: '/admin/billing'
+      preLoaderRoute: typeof AdminBillingRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/activity': {
       id: '/admin/activity'
       path: '/activity'
@@ -871,6 +910,7 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminActivityRoute: typeof AdminActivityRoute
+  AdminBillingRoute: typeof AdminBillingRoute
   AdminCreditsRoute: typeof AdminCreditsRoute
   AdminFeaturedRoute: typeof AdminFeaturedRoute
   AdminJobsRoute: typeof AdminJobsRoute
@@ -882,6 +922,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminActivityRoute: AdminActivityRoute,
+  AdminBillingRoute: AdminBillingRoute,
   AdminCreditsRoute: AdminCreditsRoute,
   AdminFeaturedRoute: AdminFeaturedRoute,
   AdminJobsRoute: AdminJobsRoute,
@@ -963,6 +1004,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MeRoute: MeRoute,
   PackagesRoute: PackagesRoute,
+  PricingRoute: PricingRoute,
   SettingsRoute: SettingsRoute,
   SetupAvatarRoute: SetupAvatarRoute,
   AttemptIdRoute: AttemptIdRoute,
