@@ -499,3 +499,120 @@ export function resolvePresetCityOption(
     null
   );
 }
+
+export interface RegionOption {
+  label: string;
+  province: string;
+  countryCode: string;
+  countryName: string;
+  lat: number;
+  lng: number;
+}
+
+const CHINA_REGION_ORDER = [
+  "江西省",
+  "北京市",
+  "上海市",
+  "天津市",
+  "重庆市",
+  "广东省",
+  "浙江省",
+  "江苏省",
+  "福建省",
+  "安徽省",
+  "湖北省",
+  "湖南省",
+  "四川省",
+  "山东省",
+  "河南省",
+  "河北省",
+  "陕西省",
+  "辽宁省",
+  "吉林省",
+  "黑龙江省",
+  "广西壮族自治区",
+  "云南省",
+  "贵州省",
+  "山西省",
+  "内蒙古自治区",
+  "海南省",
+  "甘肃省",
+  "宁夏回族自治区",
+  "青海省",
+  "西藏自治区",
+  "新疆维吾尔自治区",
+  "香港特别行政区",
+  "澳门特别行政区",
+  "台湾省",
+];
+
+export const REGION_OPTIONS: RegionOption[] = [
+  ...CHINA_REGION_ORDER.map((fullName) => {
+    const norm = normalizeCnAdminName(fullName);
+    const capitalKey = CHINA_PROVINCE_CAPITAL[norm];
+    const coord = capitalKey ? CHINA_CITY_COORDS[capitalKey] : undefined;
+    return {
+      label: fullName,
+      province: fullName,
+      countryCode: "CN",
+      countryName: "中国",
+      lat: coord?.lat ?? 39.9042,
+      lng: coord?.lng ?? 116.4074,
+    };
+  }),
+  ...Object.entries(COUNTRY_FALLBACK_COORDS)
+    .filter(([code]) => code !== "CN")
+    .map(([code, entry]) => ({
+      label: `海外 · ${entry.countryZh}`,
+      province: entry.countryZh,
+      countryCode: code,
+      countryName: entry.countryZh,
+      lat: entry.lat,
+      lng: entry.lng,
+    })),
+];
+
+const REGION_LOOKUP = new Map<string, RegionOption>();
+for (const r of REGION_OPTIONS) {
+  REGION_LOOKUP.set(r.label, r);
+  REGION_LOOKUP.set(r.province, r);
+  REGION_LOOKUP.set(normalizeCnAdminName(r.province), r);
+  REGION_LOOKUP.set(r.countryName, r);
+}
+
+export function resolveManualCityWithRegion(
+  cityInput: string,
+  regionInput?: string | null,
+): PresetCityOption | null {
+  const cleanCity = cityInput.trim().slice(0, 32);
+  if (!cleanCity) return null;
+
+  const exactPreset = resolvePresetCityOption(cleanCity);
+  if (exactPreset && !regionInput) {
+    return exactPreset;
+  }
+
+  if (regionInput) {
+    const region =
+      REGION_LOOKUP.get(regionInput.trim()) ??
+      REGION_LOOKUP.get(normalizeCnAdminName(regionInput));
+    if (region) {
+      if (exactPreset && normalizeCnAdminName(exactPreset.province) === normalizeCnAdminName(region.province)) {
+        return exactPreset;
+      }
+      if (exactPreset && region.countryCode === exactPreset.countryCode && region.countryCode !== "CN") {
+        return exactPreset;
+      }
+      return {
+        city: cleanCity,
+        province: region.province,
+        countryCode: region.countryCode,
+        countryName: region.countryName,
+        lat: exactPreset?.lat ?? region.lat,
+        lng: exactPreset?.lng ?? region.lng,
+      };
+    }
+  }
+
+  return exactPreset;
+}

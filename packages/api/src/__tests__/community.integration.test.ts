@@ -228,7 +228,31 @@ describe("community live map, offline geo-ip, privacy, and study duration", () =
   it("aggregates same-city learners via Redis ZSET+Hash, expires after 90s, and strips raw IPs", async () => {
     const t0 = new Date(currentNowMs);
 
-    // User 1 (Shenzhen) & User 3 (Shenzhen different IP) & User 2 (London)
+    // User 1 & User 3 manually set Shenzhen; User 2 manually sets London
+    await testDb.insert(schema.userStudyPresencePref).values([
+      {
+        userId: user1.id,
+        preferredCity: "深圳市",
+        preferredProvince: "广东省",
+        preferredCountryCode: "CN",
+        preferredCountryName: "中国",
+      },
+      {
+        userId: user3.id,
+        preferredCity: "深圳市",
+        preferredProvince: "广东省",
+        preferredCountryCode: "CN",
+        preferredCountryName: "中国",
+      },
+      {
+        userId: user2.id,
+        preferredCity: "伦敦",
+        preferredProvince: "英国",
+        preferredCountryCode: "GB",
+        preferredCountryName: "英国",
+      },
+    ]);
+
     await communityMod.recordStudyHeartbeat({
       userId: user1.id,
       ip: "120.24.78.68",
@@ -241,7 +265,7 @@ describe("community live map, offline geo-ip, privacy, and study duration", () =
 
     await communityMod.recordStudyHeartbeat({
       userId: user3.id,
-      ip: "119.147.15.1", // Shenzhen China Telecom IP
+      ip: "119.147.15.1",
       examTypeId: "TOEFL",
       sectionTypeId: "WRITING",
       isStudying: true,
@@ -250,7 +274,7 @@ describe("community live map, offline geo-ip, privacy, and study duration", () =
 
     await communityMod.recordStudyHeartbeat({
       userId: user2.id,
-      ip: "134.213.29.104", // London
+      ip: "134.213.29.104",
       examTypeId: "JLPT",
       sectionTypeId: "LISTENING",
       isStudying: true,
@@ -388,6 +412,8 @@ describe("community live map, offline geo-ip, privacy, and study duration", () =
       guestCaller.heartbeat({ isStudying: true }),
     ).rejects.toThrow("Authentication required");
 
+    await u1Caller.updateLocation({ mode: "manual", city: "深圳市", region: "广东省" });
+    await u2Caller.updateLocation({ mode: "manual", city: "南京市", region: "江苏省" });
     await u1Caller.heartbeat({ examTypeId: "IELTS", isStudying: true });
     await u2Caller.heartbeat({ examTypeId: "JLPT", isStudying: true });
 
@@ -422,42 +448,42 @@ describe("community live map, offline geo-ip, privacy, and study duration", () =
     expect(live.onlineCount).toBe(1);
   });
 
-  it("resets daily study minutes at Beijing midnight, aggregates local-dev users, and falls back when Redis is absent", async () => {
+  it("resets daily study minutes at Beijing midnight, defaults to unset city without IP guessing, and falls back when Redis is absent", async () => {
     // 2026-12-06 23:58:00 CST (15:58:00Z)
     const beforeMidnight = new Date("2026-12-06T15:58:00Z");
     await communityMod.recordStudyHeartbeat({
       userId: user1.id,
-      ip: "127.0.0.1",
+      ip: "120.24.78.68",
       examTypeId: "IELTS",
       isStudying: true,
       now: beforeMidnight,
     });
     const sameDayNext = await communityMod.recordStudyHeartbeat({
       userId: user1.id,
-      ip: "127.0.0.1",
+      ip: "120.24.78.68",
       examTypeId: "IELTS",
       isStudying: true,
       now: new Date(beforeMidnight.getTime() + 45_000),
     });
     expect(sameDayNext.activeSeconds).toBe(45);
 
-    // 2026-12-07 00:05:00 CST (16:05:00Z) -> new Beijing study date starts cleanly at 0s
+    // 2026-12-07 00:05:00 CST (16:05:00Z) -> new Beijing study date starts cleanly at 0s and stays unset
     const afterMidnight = new Date("2026-12-06T16:05:00Z");
     const nextDayLog = await communityMod.recordStudyHeartbeat({
       userId: user1.id,
-      ip: "192.168.1.25",
+      ip: "120.24.78.68",
       examTypeId: "TOEFL",
       isStudying: true,
       now: afterMidnight,
     });
     expect(nextDayLog.activeSeconds).toBe(0);
-    expect(nextDayLog.isLocalDev).toBe(true);
-    expect(nextDayLog.city).toBe("本地开发环境");
+    expect(nextDayLog.city).toBe("未设置城市");
+    expect(nextDayLog.locationSource).toBe("unset");
 
-    // Second local-dev user joins on same local network -> aggregates under 本地开发环境
+    // Second user without manual location also shows 未设置城市
     await communityMod.recordStudyHeartbeat({
       userId: user2.id,
-      ip: "::1",
+      ip: "114.114.114.114",
       examTypeId: "HSK",
       isStudying: true,
       now: afterMidnight,
@@ -466,10 +492,11 @@ describe("community live map, offline geo-ip, privacy, and study duration", () =
       viewerUserId: user1.id,
       now: afterMidnight,
     });
-    const localCluster = mapData.cityClusters.find((c) => c.isLocalDev);
-    expect(localCluster).toBeDefined();
-    expect(localCluster!.city).toBe("本地开发环境");
-    expect(localCluster!.onlineCount).toBe(2);
+    const unsetCluster = mapData.cityClusters.find((c) => c.city === "未设置城市");
+    expect(unsetCluster).toBeDefined();
+    expect(unsetCluster!.lat).toBeNull();
+    expect(unsetCluster!.lng).toBeNull();
+    expect(unsetCluster!.onlineCount).toBe(2);
 
     // Simulate Redis absent -> cleanly degrades to memory_fallback
     presenceStoreMod.setPresenceRedisClientForTest(null);
@@ -487,40 +514,53 @@ describe("community live map, offline geo-ip, privacy, and study duration", () =
     expect(fallbackSnap.publicOnlineUsers.some((u) => u.userId === user3.id)).toBe(true);
   });
 
-  it("supports manual city calibration for Jiangxi cities without exposing raw IP and reverts to auto IP", async () => {
+  it("supports preset pick and custom manual city input for Jiangxi and clearing back to unset", async () => {
     const u1Caller = communityRouter.createCaller({
       session: { user: { id: user1.id }, expiresAt: new Date() },
       auth: null,
       ip: "127.0.0.1",
     });
 
-    // Rejects arbitrary unknown cities
+    // Rejects unknown city without valid region
     await expect(
       u1Caller.updateLocation({ mode: "manual", city: "不存在的城市XYZ" }),
-    ).rejects.toThrow("Unsupported city selection");
+    ).rejects.toThrow("Please select a valid region or enter a city name");
 
-    // Calibrate to Jiangxi Nanchang
-    const res = await u1Caller.updateLocation({ mode: "manual", city: "南昌市" });
+    // Quick pick Jiangxi Nanchang
+    const res = await u1Caller.updateLocation({ mode: "manual", city: "南昌市", region: "江西省" });
     expect(res.city).toBe("南昌市");
     expect(res.province).toBe("江西省");
-    expect(res.isLocalDev).toBe(false);
 
-    const live = await u1Caller.getLiveMap();
+    let live = await u1Caller.getLiveMap();
     const ncCluster = live.cityClusters.find((c: any) => c.city === "南昌市");
     expect(ncCluster).toBeDefined();
     expect(ncCluster!.lat).toBeCloseTo(28.68, 1);
     expect(ncCluster!.lng).toBeCloseTo(115.86, 1);
     expect(live.myStatus?.locationSource).toBe("manual");
 
+    // Custom manual city under Jiangxi (e.g. county/town)
+    const customRes = await u1Caller.updateLocation({
+      mode: "manual",
+      region: "江西省",
+      city: "婺源县",
+    });
+    expect(customRes.city).toBe("婺源县");
+    expect(customRes.province).toBe("江西省");
+    live = await u1Caller.getLiveMap();
+    const customCluster = live.cityClusters.find((c: any) => c.city === "婺源县");
+    expect(customCluster).toBeDefined();
+    expect(customCluster!.lat).toBeCloseTo(28.68, 1);
+    expect(customCluster!.lng).toBeCloseTo(115.86, 1);
+
     // Verify all 11 Jiangxi prefecture-level cities are available
     const options = await u1Caller.getLocationOptions();
-    const jxGroup = options.find((g: any) => g.group === "江西省");
+    const jxGroup = options.groups.find((g: any) => g.group === "江西省");
     expect(jxGroup).toBeDefined();
     expect(jxGroup.items).toHaveLength(11);
 
-    // Switch back to auto IP mode -> local dev again with null coords
-    const autoRes = await u1Caller.updateLocation({ mode: "auto" });
-    expect(autoRes.isLocalDev).toBe(true);
-    expect(autoRes.city).toBe("本地开发环境");
+    // Clear location -> back to unset
+    const cleared = await u1Caller.updateLocation({ mode: "clear" });
+    expect(cleared.locationSource).toBe("unset");
+    expect(cleared.city).toBe("未设置城市");
   });
 });

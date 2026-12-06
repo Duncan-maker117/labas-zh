@@ -135,11 +135,14 @@ export function LearnerListPanel({
           <div className="flex flex-col gap-3">
             {filtered.map((learner) => {
               const isMe = learner.userId === currentUserId;
-              const cityDisplay = learner.isLocalDev
-                ? "本地开发环境"
-                : learner.countryCode === "CN"
-                  ? learner.city
-                  : `${learner.countryName} · ${learner.city}`;
+              const cityDisplay =
+                learner.city === "未设置城市"
+                  ? "未设置城市"
+                  : learner.isLocalDev
+                    ? "本地开发环境"
+                    : learner.countryCode === "CN"
+                      ? learner.city
+                      : `${learner.countryName} · ${learner.city}`;
 
               return (
                 <Link

@@ -187,11 +187,11 @@ function MeComponent() {
               </h2>
             </div>
             <p className="text-xs text-[var(--warm-charcoal)]">
-              系统仅展示城市行政中心位置，绝不公开真实 IP；今日已专注{" "}
+              城市由你本人手动设置，绝不自动采集或公开真实 IP；今日已专注{" "}
               <strong className="text-[var(--clay-black)]">
                 {studyStatusQuery.data?.todayMinutes ?? 0} 分钟
               </strong>
-              {studyStatusQuery.data?.city ? ` · 当前识别城市：${studyStatusQuery.data.city}` : ""}
+              {studyStatusQuery.data?.city ? ` · 当前所在城市：${studyStatusQuery.data.city}` : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -203,7 +203,7 @@ function MeComponent() {
               className="rounded-[var(--radius-lg)] border-2 border-[var(--oat-border)] text-xs"
             >
               <MaterialIcon name="location_on" className="text-sm mr-1 text-[var(--matcha-600)]" />
-              校准城市
+              设置城市
             </Button>
             <Button
               type="button"
@@ -243,7 +243,6 @@ function MeComponent() {
         onOpenChange={setLocationDialogOpen}
         currentCity={studyStatusQuery.data?.city}
         locationSource={studyStatusQuery.data?.locationSource}
-        isLocalDev={studyStatusQuery.data?.isLocalDev}
       />
 
       {/* Stats */}

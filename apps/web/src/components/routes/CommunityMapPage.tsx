@@ -108,7 +108,7 @@ export function CommunityMapPage() {
             </span>
           </h1>
           <p className="text-sm text-[var(--warm-charcoal)] mt-1">
-            发现正在备考的真实学友；位置仅在服务端离线解析至城市行政中心，绝不暴露真实 IP 与精确地址。
+            发现正在备考的真实学友；城市由学友本人主动选择或填写，绝不收集或暴露真实 IP 与精确地址。
           </p>
         </div>
 
@@ -119,11 +119,13 @@ export function CommunityMapPage() {
               type="button"
               onClick={() => setLocationDialogOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--oat-border)] bg-[var(--pure-white)] hover:border-[var(--matcha-400)] px-3.5 h-9 text-xs font-semibold text-[var(--clay-black)] transition-colors cursor-pointer"
-              title="点击切换或校准所在城市"
+              title="点击手动设置或修改所在城市"
             >
               <MaterialIcon name="location_on" className="text-sm text-[var(--matcha-600)]" />
               <span>
-                {myStatus.isLocalDev ? "本地内网 · 点此设置城市" : `${myStatus.city} · 切换`}
+                {myStatus.locationSource === "unset"
+                  ? "未设置城市 · 点此填写"
+                  : `${myStatus.city} · 修改`}
               </span>
             </button>
           )}
@@ -329,20 +331,20 @@ export function CommunityMapPage() {
                 })}
               </div>
 
-              {/* 本地内网访问时友好提示校准城市，避免误以为定位在其他省份 */}
-              {myStatus?.isLocalDev && (
-                <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[var(--radius-lg)] border border-[var(--slushie-500)]/40 bg-[var(--slushie-500)]/10 px-3.5 py-2.5 text-xs text-[var(--clay-black)]">
+              {/* 提示用户自行设置城市后即可在地图点亮 */}
+              {myStatus?.locationSource === "unset" && (
+                <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[var(--radius-lg)] border border-[var(--matcha-400)]/50 bg-[var(--matcha-50)] px-3.5 py-2.5 text-xs text-[var(--clay-black)]">
                   <span>
-                    当前通过本地内网（localhost）访问，无法从 <code className="font-mono">127.0.0.1</code> 自动识别省市，因此暂不在地图版图上打点。
+                    你尚未填写所在城市，系统不会自动采集位置；设置城市后即可在地图对应省市点亮气泡。
                   </span>
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     onClick={() => setLocationDialogOpen(true)}
-                    className="shrink-0 h-7 rounded-full border-[var(--slushie-800)]/40 bg-[var(--pure-white)] text-xs font-semibold text-[var(--slushie-800)] hover:bg-[var(--matcha-50)]"
+                    className="shrink-0 h-7 rounded-full border-[var(--matcha-600)]/40 bg-[var(--pure-white)] text-xs font-semibold text-[var(--matcha-800)] hover:bg-[var(--matcha-100)]"
                   >
-                    选择我的城市（如 江西·南昌市）
+                    设置我的城市（如 江西·南昌市）
                   </Button>
                 </div>
               )}
@@ -426,7 +428,6 @@ export function CommunityMapPage() {
         onOpenChange={setLocationDialogOpen}
         currentCity={myStatus?.city}
         locationSource={myStatus?.locationSource}
-        isLocalDev={myStatus?.isLocalDev}
       />
     </div>
   );
