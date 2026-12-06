@@ -13,8 +13,8 @@ export interface ResolvedGeoLocation {
   countryName: string;
   province: string;
   city: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   isLocalDev: boolean;
 }
 
@@ -23,8 +23,8 @@ const LOCAL_DEV_LOCATION: ResolvedGeoLocation = {
   countryName: "本地开发环境",
   province: "本地内网",
   city: "本地开发环境",
-  lat: 39.9042,
-  lng: 116.4074,
+  lat: null,
+  lng: null,
   isLocalDev: true,
 };
 

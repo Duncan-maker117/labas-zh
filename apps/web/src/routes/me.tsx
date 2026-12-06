@@ -10,6 +10,7 @@ import { Input } from "@labas/ui/components/input";
 import { Card, CardContent } from "@labas/ui/components/card";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 import { Avatar } from "@/components/ui/Avatar";
+import { LocationPickerDialog } from "@/components/community/LocationPickerDialog";
 
 export const Route = createFileRoute("/me")({
   component: MeComponent,
@@ -27,6 +28,7 @@ function MeComponent() {
   const userId = session.data?.user.id ?? "";
 
   const queryClient = useQueryClient();
+  const [locationDialogOpen, setLocationDialogOpen] = useState(false);
   const profile = useQuery(trpc.profile.getById.queryOptions({ userId }));
   const studyStatusQuery = useQuery(trpc.community.getMyStatus.queryOptions());
   const updatePrivacyMutation = useMutation({
@@ -192,7 +194,17 @@ function MeComponent() {
               {studyStatusQuery.data?.city ? ` · 当前识别城市：${studyStatusQuery.data.city}` : ""}
             </p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setLocationDialogOpen(true)}
+              className="rounded-[var(--radius-lg)] border-2 border-[var(--oat-border)] text-xs"
+            >
+              <MaterialIcon name="location_on" className="text-sm mr-1 text-[var(--matcha-600)]" />
+              校准城市
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -226,6 +238,13 @@ function MeComponent() {
           </div>
         </CardContent>
       </Card>
+      <LocationPickerDialog
+        open={locationDialogOpen}
+        onOpenChange={setLocationDialogOpen}
+        currentCity={studyStatusQuery.data?.city}
+        locationSource={studyStatusQuery.data?.locationSource}
+        isLocalDev={studyStatusQuery.data?.isLocalDev}
+      />
 
       {/* Stats */}
       <h2 className="text-xl font-headline font-bold text-[var(--clay-black)] mb-4"><LocalizedText source={"Statistik Kreator"} /></h2>

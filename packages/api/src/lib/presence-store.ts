@@ -18,8 +18,8 @@ export interface OnlineLearnerRecord {
   countryName: string;
   province: string;
   city: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   isLocalDev: boolean;
   examTypeId: string | null;
   sectionTypeId: string | null;
@@ -139,8 +139,8 @@ function serializeHash(record: OnlineLearnerRecord): Record<string, string> {
     countryName: record.countryName,
     province: record.province,
     city: record.city,
-    lat: String(record.lat),
-    lng: String(record.lng),
+    lat: record.lat === null ? "" : String(record.lat),
+    lng: record.lng === null ? "" : String(record.lng),
     isLocalDev: record.isLocalDev ? "1" : "0",
     examTypeId: record.examTypeId ?? "",
     sectionTypeId: record.sectionTypeId ?? "",
@@ -153,11 +153,12 @@ function serializeHash(record: OnlineLearnerRecord): Record<string, string> {
 
 function parseHash(raw: Record<string, string> | null | undefined): OnlineLearnerRecord | null {
   if (!raw || !raw.userId || !raw.name) return null;
-  const lat = Number.parseFloat(raw.lat ?? "");
-  const lng = Number.parseFloat(raw.lng ?? "");
+  const rawLat = raw.lat ? Number.parseFloat(raw.lat) : Number.NaN;
+  const rawLng = raw.lng ? Number.parseFloat(raw.lng) : Number.NaN;
+  const lat = Number.isFinite(rawLat) ? rawLat : null;
+  const lng = Number.isFinite(rawLng) ? rawLng : null;
   const todayMinutes = Number.parseInt(raw.todayMinutes ?? "0", 10);
   const updatedAt = Number.parseInt(raw.updatedAt ?? "0", 10);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   return {
     userId: raw.userId,
     name: raw.name,

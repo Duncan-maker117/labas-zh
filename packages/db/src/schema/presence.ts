@@ -18,6 +18,10 @@ export const userStudyPresencePref = pgTable("user_study_presence_pref", {
     .references(() => user.id, { onDelete: "cascade" }),
   showOnStudyMap: boolean("show_on_study_map").default(true).notNull(),
   countInAnonymousTotal: boolean("count_in_anonymous_total").default(true).notNull(),
+  preferredCity: text("preferred_city"),
+  preferredProvince: text("preferred_province"),
+  preferredCountryCode: text("preferred_country_code"),
+  preferredCountryName: text("preferred_country_name"),
   updatedAt: timestamp("updated_at")
     .defaultNow()
     .$onUpdate(() => new Date())

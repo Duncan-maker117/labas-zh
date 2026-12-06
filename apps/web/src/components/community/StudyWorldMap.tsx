@@ -24,8 +24,8 @@ export interface MapCityCluster {
   province: string;
   countryCode: string;
   countryName: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   isLocalDev: boolean;
   onlineCount: number;
   todayCount: number;
@@ -114,7 +114,10 @@ export function StudyWorldMap({
 
   const visibleClusters = useMemo(() => {
     return clusters.filter((cluster) => {
-      if (scope === "china" && cluster.countryCode !== "CN" && !cluster.isLocalDev) {
+      if (cluster.lat === null || cluster.lng === null || cluster.isLocalDev) {
+        return false;
+      }
+      if (scope === "china" && cluster.countryCode !== "CN") {
         return false;
       }
       if (displayMode === "online_only") {
@@ -421,10 +424,6 @@ export function StudyWorldMap({
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-full bg-[var(--matcha-600)] animate-pulse" />
             实时在线城市
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-[var(--slushie-800)]" />
-            本地开发环境
           </span>
           {displayMode === "include_today" && (
             <span className="inline-flex items-center gap-1.5">

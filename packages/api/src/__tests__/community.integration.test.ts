@@ -220,6 +220,8 @@ describe("community live map, offline geo-ip, privacy, and study duration", () =
       expect(local.isLocalDev).toBe(true);
       expect(local.city).toBe("本地开发环境");
       expect(local.countryCode).toBe("LOCAL");
+      expect(local.lat).toBeNull();
+      expect(local.lng).toBeNull();
     }
   });
 
@@ -483,5 +485,42 @@ describe("community live map, offline geo-ip, privacy, and study duration", () =
     const fallbackSnap = await presenceStoreMod.readPresenceSnapshot(afterMidnight.getTime());
     expect(fallbackSnap.engine).toBe("memory_fallback");
     expect(fallbackSnap.publicOnlineUsers.some((u) => u.userId === user3.id)).toBe(true);
+  });
+
+  it("supports manual city calibration for Jiangxi cities without exposing raw IP and reverts to auto IP", async () => {
+    const u1Caller = communityRouter.createCaller({
+      session: { user: { id: user1.id }, expiresAt: new Date() },
+      auth: null,
+      ip: "127.0.0.1",
+    });
+
+    // Rejects arbitrary unknown cities
+    await expect(
+      u1Caller.updateLocation({ mode: "manual", city: "不存在的城市XYZ" }),
+    ).rejects.toThrow("Unsupported city selection");
+
+    // Calibrate to Jiangxi Nanchang
+    const res = await u1Caller.updateLocation({ mode: "manual", city: "南昌市" });
+    expect(res.city).toBe("南昌市");
+    expect(res.province).toBe("江西省");
+    expect(res.isLocalDev).toBe(false);
+
+    const live = await u1Caller.getLiveMap();
+    const ncCluster = live.cityClusters.find((c: any) => c.city === "南昌市");
+    expect(ncCluster).toBeDefined();
+    expect(ncCluster!.lat).toBeCloseTo(28.68, 1);
+    expect(ncCluster!.lng).toBeCloseTo(115.86, 1);
+    expect(live.myStatus?.locationSource).toBe("manual");
+
+    // Verify all 11 Jiangxi prefecture-level cities are available
+    const options = await u1Caller.getLocationOptions();
+    const jxGroup = options.find((g: any) => g.group === "江西省");
+    expect(jxGroup).toBeDefined();
+    expect(jxGroup.items).toHaveLength(11);
+
+    // Switch back to auto IP mode -> local dev again with null coords
+    const autoRes = await u1Caller.updateLocation({ mode: "auto" });
+    expect(autoRes.isLocalDev).toBe(true);
+    expect(autoRes.city).toBe("本地开发环境");
   });
 });

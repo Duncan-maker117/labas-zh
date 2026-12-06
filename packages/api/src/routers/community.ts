@@ -9,7 +9,11 @@ import {
   dailyStudyLog,
 } from "@labas/db";
 import { getBeijingDateKey } from "../lib/entitlement";
-import { resolveGeoFromIp } from "../lib/geo-ip";
+import { resolveGeoFromIp, type ResolvedGeoLocation } from "../lib/geo-ip";
+import {
+  CITY_PRESET_GROUPS,
+  resolvePresetCityOption,
+} from "../lib/city-coords";
 import {
   readPresenceSnapshot,
   removePublicPresence,
@@ -43,8 +47,8 @@ export interface CityClusterItem {
   province: string;
   countryCode: string;
   countryName: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   isLocalDev: boolean;
   onlineCount: number;
   todayCount: number;
@@ -107,6 +111,35 @@ async function getUserPrivacyPref(userId: string) {
   return {
     showOnStudyMap: pref?.showOnStudyMap ?? true,
     countInAnonymousTotal: pref?.countInAnonymousTotal ?? true,
+    preferredCity: pref?.preferredCity ?? null,
+    preferredProvince: pref?.preferredProvince ?? null,
+    preferredCountryCode: pref?.preferredCountryCode ?? null,
+    preferredCountryName: pref?.preferredCountryName ?? null,
+  };
+}
+
+function resolveEffectiveLocation(
+  pref: { preferredCity: string | null },
+  ip: string | undefined,
+): ResolvedGeoLocation & { locationSource: "manual" | "ip" } {
+  if (pref.preferredCity) {
+    const preset = resolvePresetCityOption(pref.preferredCity);
+    if (preset) {
+      return {
+        countryCode: preset.countryCode,
+        countryName: preset.countryName,
+        province: preset.province,
+        city: preset.city,
+        lat: preset.lat,
+        lng: preset.lng,
+        isLocalDev: false,
+        locationSource: "manual",
+      };
+    }
+  }
+  return {
+    ...resolveGeoFromIp(ip),
+    locationSource: "ip",
   };
 }
 
@@ -167,7 +200,7 @@ export async function recordStudyHeartbeat(params: {
   ]);
 
   const existing = existingLogs[0];
-  const geo = resolveGeoFromIp(params.ip);
+  const geo = resolveEffectiveLocation(pref, params.ip);
 
   const incomingExam = sanitizeText(params.examTypeId, 32);
   const incomingSection = sanitizeText(params.sectionTypeId, 32);
@@ -371,7 +404,7 @@ export async function buildLiveCommunityMapData(params: {
   }
 
   const allPublicLearners: Array<
-    CommunityLearnerItem & { lat: number; lng: number }
+    CommunityLearnerItem & { lat: number | null; lng: number | null }
   > = [];
   const seenPublicIds = new Set<string>();
 
@@ -405,8 +438,8 @@ export async function buildLiveCommunityMapData(params: {
     if (seenPublicIds.has(row.userId)) continue;
     seenPublicIds.add(row.userId);
 
-    const lat = row.lastLat ?? 39.9042;
-    const lng = row.lastLng ?? 116.4074;
+    const lat = row.lastLat ?? null;
+    const lng = row.lastLng ?? null;
     const city = row.lastCity ?? "其他地区";
     allPublicLearners.push({
       userId: row.userId,
@@ -538,8 +571,11 @@ export async function buildLiveCommunityMapData(params: {
     todayMinutes: number;
     activeSeconds: number;
     city: string;
+    province: string;
     countryName: string;
     isLocalDev: boolean;
+    locationSource: "manual" | "ip";
+    preferredCity: string | null;
   } | null = null;
 
   if (params.viewerUserId) {
@@ -549,6 +585,7 @@ export async function buildLiveCommunityMapData(params: {
         .select({
           activeSeconds: dailyStudyLog.activeSeconds,
           lastCity: dailyStudyLog.lastCity,
+          lastProvince: dailyStudyLog.lastProvince,
           lastCountryName: dailyStudyLog.lastCountryName,
           isLocalDev: dailyStudyLog.isLocalDev,
         })
@@ -562,15 +599,19 @@ export async function buildLiveCommunityMapData(params: {
         .limit(1),
     ]);
     const myRow = myLog[0];
-    const fallbackGeo = myRow?.lastCity ? null : resolveGeoFromIp(params.viewerIp);
+    const effective = resolveEffectiveLocation(pref, params.viewerIp);
+    const useEffective = effective.locationSource === "manual" || !myRow?.lastCity;
     myStatus = {
       showOnStudyMap: pref.showOnStudyMap,
       countInAnonymousTotal: pref.countInAnonymousTotal,
       activeSeconds: myRow?.activeSeconds ?? 0,
       todayMinutes: Math.floor((myRow?.activeSeconds ?? 0) / 60),
-      city: myRow?.lastCity ?? fallbackGeo?.city ?? "本地开发环境",
-      countryName: myRow?.lastCountryName ?? fallbackGeo?.countryName ?? "本地开发环境",
-      isLocalDev: myRow?.isLocalDev ?? fallbackGeo?.isLocalDev ?? true,
+      city: useEffective ? effective.city : myRow!.lastCity!,
+      province: useEffective ? effective.province : myRow?.lastProvince ?? "",
+      countryName: useEffective ? effective.countryName : myRow?.lastCountryName ?? "其他地区",
+      isLocalDev: useEffective ? effective.isLocalDev : myRow!.isLocalDev,
+      locationSource: effective.locationSource,
+      preferredCity: pref.preferredCity,
     };
   }
 
@@ -668,21 +709,96 @@ export const communityRouter = router({
     ]);
 
     const row = myLog[0];
-    const geo = row?.lastCity ? null : resolveGeoFromIp(ctx.ip);
+    const effective = resolveEffectiveLocation(pref, ctx.ip);
+    const useEffective = effective.locationSource === "manual" || !row?.lastCity;
 
     return {
       showOnStudyMap: pref.showOnStudyMap,
       countInAnonymousTotal: pref.countInAnonymousTotal,
       activeSeconds: row?.activeSeconds ?? 0,
       todayMinutes: Math.floor((row?.activeSeconds ?? 0) / 60),
-      city: row?.lastCity ?? geo?.city ?? "本地开发环境",
-      province: row?.lastProvince ?? geo?.province ?? "",
-      countryName: row?.lastCountryName ?? geo?.countryName ?? "本地开发环境",
-      isLocalDev: row?.isLocalDev ?? geo?.isLocalDev ?? true,
+      city: useEffective ? effective.city : row!.lastCity!,
+      province: useEffective ? effective.province : row?.lastProvince ?? "",
+      countryName: useEffective ? effective.countryName : row?.lastCountryName ?? "其他地区",
+      isLocalDev: useEffective ? effective.isLocalDev : row!.isLocalDev,
+      locationSource: effective.locationSource,
+      preferredCity: pref.preferredCity,
       lastExamTypeId: row?.lastExamTypeId ?? null,
       lastActivityLabel: row?.lastActivityLabel ?? null,
     };
   }),
+
+  getLocationOptions: protectedProcedure.query(() => {
+    return CITY_PRESET_GROUPS.map((group) => ({
+      group: group.group,
+      items: group.items.map((item) => ({
+        city: item.city,
+        province: item.province,
+        countryCode: item.countryCode,
+        countryName: item.countryName,
+      })),
+    }));
+  }),
+
+  updateLocation: protectedProcedure
+    .input(
+      z.object({
+        mode: z.enum(["auto", "manual"]),
+        city: z.string().max(64).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      if (input.mode === "manual") {
+        const preset = resolvePresetCityOption(input.city);
+        if (!preset) {
+          throwBadRequest("Unsupported city selection");
+        }
+        await db
+          .insert(userStudyPresencePref)
+          .values({
+            userId,
+            preferredCity: preset.city,
+            preferredProvince: preset.province,
+            preferredCountryCode: preset.countryCode,
+            preferredCountryName: preset.countryName,
+          })
+          .onConflictDoUpdate({
+            target: userStudyPresencePref.userId,
+            set: {
+              preferredCity: preset.city,
+              preferredProvince: preset.province,
+              preferredCountryCode: preset.countryCode,
+              preferredCountryName: preset.countryName,
+            },
+          });
+      } else {
+        await db
+          .insert(userStudyPresencePref)
+          .values({
+            userId,
+            preferredCity: null,
+            preferredProvince: null,
+            preferredCountryCode: null,
+            preferredCountryName: null,
+          })
+          .onConflictDoUpdate({
+            target: userStudyPresencePref.userId,
+            set: {
+              preferredCity: null,
+              preferredProvince: null,
+              preferredCountryCode: null,
+              preferredCountryName: null,
+            },
+          });
+      }
+
+      return recordStudyHeartbeat({
+        userId,
+        ip: ctx.ip,
+        isStudying: false,
+      });
+    }),
 
   updatePrivacy: protectedProcedure
     .input(

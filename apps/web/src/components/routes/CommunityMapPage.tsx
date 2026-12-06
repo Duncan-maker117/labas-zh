@@ -14,6 +14,7 @@ import {
   type PresenceDisplayMode,
 } from "@/components/community/StudyWorldMap";
 import { LearnerListPanel } from "@/components/community/LearnerListPanel";
+import { LocationPickerDialog } from "@/components/community/LocationPickerDialog";
 
 const EXAM_FILTER_OPTIONS = [
   { id: "ALL", label: "全部考试" },
@@ -34,6 +35,7 @@ export function CommunityMapPage() {
   const [selectedCity, setSelectedCity] = useState<string | null>(null);
   const [selectedExam, setSelectedExam] = useState<string>("ALL");
   const [onlyOnline, setOnlyOnline] = useState(false);
+  const [locationDialogOpen, setLocationDialogOpen] = useState(false);
 
   const focusTimerEnabled = useStudyActivityStore((s) => s.focusTimerEnabled);
   const setFocusTimerEnabled = useStudyActivityStore((s) => s.setFocusTimerEnabled);
@@ -113,13 +115,17 @@ export function CommunityMapPage() {
         {/* 右侧控制组：位置胶囊 + 自习计时 + 隐身开关 */}
         <div className="flex flex-wrap items-center gap-2.5">
           {myStatus && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--oat-border)] bg-[var(--pure-white)] px-3 py-1.5 text-xs font-medium text-[var(--warm-charcoal)]"
-              title="仅在服务端解析为城市级粗略位置"
+            <button
+              type="button"
+              onClick={() => setLocationDialogOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--oat-border)] bg-[var(--pure-white)] hover:border-[var(--matcha-400)] px-3.5 h-9 text-xs font-semibold text-[var(--clay-black)] transition-colors cursor-pointer"
+              title="点击切换或校准所在城市"
             >
               <MaterialIcon name="location_on" className="text-sm text-[var(--matcha-600)]" />
-              {myStatus.isLocalDev ? "本地开发环境" : myStatus.city}
-            </span>
+              <span>
+                {myStatus.isLocalDev ? "本地内网 · 点此设置城市" : `${myStatus.city} · 切换`}
+              </span>
+            </button>
           )}
 
           <Button
@@ -323,6 +329,24 @@ export function CommunityMapPage() {
                 })}
               </div>
 
+              {/* 本地内网访问时友好提示校准城市，避免误以为定位在其他省份 */}
+              {myStatus?.isLocalDev && (
+                <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[var(--radius-lg)] border border-[var(--slushie-500)]/40 bg-[var(--slushie-500)]/10 px-3.5 py-2.5 text-xs text-[var(--clay-black)]">
+                  <span>
+                    当前通过本地内网（localhost）访问，无法从 <code className="font-mono">127.0.0.1</code> 自动识别省市，因此暂不在地图版图上打点。
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setLocationDialogOpen(true)}
+                    className="shrink-0 h-7 rounded-full border-[var(--slushie-800)]/40 bg-[var(--pure-white)] text-xs font-semibold text-[var(--slushie-800)] hover:bg-[var(--matcha-50)]"
+                  >
+                    选择我的城市（如 江西·南昌市）
+                  </Button>
+                </div>
+              )}
+
               {/* 本地矢量 GeoJSON 地图 */}
               <StudyWorldMap
                 scope={mapScope}
@@ -397,6 +421,13 @@ export function CommunityMapPage() {
           />
         </div>
       </div>
+      <LocationPickerDialog
+        open={locationDialogOpen}
+        onOpenChange={setLocationDialogOpen}
+        currentCity={myStatus?.city}
+        locationSource={myStatus?.locationSource}
+        isLocalDev={myStatus?.isLocalDev}
+      />
     </div>
   );
 }

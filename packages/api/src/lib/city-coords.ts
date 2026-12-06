@@ -104,10 +104,17 @@ export const CHINA_CITY_COORDS: Record<string, GeoCoord> = {
   漳州: { lng: 117.6471, lat: 24.513 },
   莆田: { lng: 119.0078, lat: 25.4541 },
 
-  // 江西
+  // 江西（全部 11 个地级市）
   南昌: { lng: 115.8582, lat: 28.6829 },
-  赣州: { lng: 114.935, lat: 25.8318 },
+  景德镇: { lng: 117.1784, lat: 29.2687 },
+  萍乡: { lng: 113.8543, lat: 27.6229 },
   九江: { lng: 116.0019, lat: 29.7051 },
+  新余: { lng: 114.9173, lat: 27.8178 },
+  鹰潭: { lng: 117.0692, lat: 28.2602 },
+  赣州: { lng: 114.935, lat: 25.8318 },
+  吉安: { lng: 114.9938, lat: 27.1138 },
+  宜春: { lng: 114.4168, lat: 27.8156 },
+  抚州: { lng: 116.3583, lat: 27.9492 },
   上饶: { lng: 117.9434, lat: 28.4549 },
 
   // 山东
@@ -362,4 +369,133 @@ export function normalizeCnAdminName(raw: string | undefined | null): string {
     .trim()
     .replace(/(特别行政区|维吾尔自治区|壮族自治区|回族自治区|自治区|省|市)$/u, "")
     .trim();
+}
+
+export interface PresetCityOption {
+  city: string;
+  province: string;
+  countryCode: string;
+  countryName: string;
+  lat: number;
+  lng: number;
+}
+
+const CHINA_PROVINCE_GROUPS: Array<{ province: string; cities: string[] }> = [
+  { province: "江西省", cities: ["南昌", "赣州", "九江", "上饶", "宜春", "吉安", "抚州", "景德镇", "萍乡", "新余", "鹰潭"] },
+  { province: "直辖市与港澳台", cities: ["北京", "上海", "天津", "重庆", "香港", "澳门", "台北", "高雄", "台中", "新竹"] },
+  { province: "广东省", cities: ["广州", "深圳", "佛山", "东莞", "珠海", "惠州", "中山", "江门", "湛江", "汕头"] },
+  { province: "浙江省", cities: ["杭州", "宁波", "温州", "嘉兴", "绍兴", "金华", "台州", "湖州"] },
+  { province: "江苏省", cities: ["南京", "苏州", "无锡", "常州", "南通", "扬州", "徐州", "盐城", "镇江", "泰州", "连云港", "淮安", "宿迁"] },
+  { province: "福建省", cities: ["福州", "厦门", "泉州", "漳州", "莆田"] },
+  { province: "安徽省", cities: ["合肥", "芜湖", "蚌埠", "马鞍山", "安庆", "阜阳"] },
+  { province: "湖北省", cities: ["武汉", "宜昌", "襄阳", "荆州"] },
+  { province: "湖南省", cities: ["长沙", "株洲", "湘潭", "衡阳", "岳阳", "常德"] },
+  { province: "四川省", cities: ["成都", "绵阳", "南充", "宜宾", "乐山"] },
+  { province: "山东省", cities: ["济南", "青岛", "烟台", "潍坊", "临沂", "淄博", "济宁", "威海"] },
+  { province: "河南省", cities: ["郑州", "洛阳", "新乡", "南阳", "开封"] },
+  { province: "河北省", cities: ["石家庄", "唐山", "保定", "廊坊", "沧州", "邯郸", "秦皇岛", "张家口", "承德"] },
+  { province: "陕西省", cities: ["西安", "咸阳", "宝鸡"] },
+  { province: "辽宁省", cities: ["沈阳", "大连", "鞍山", "锦州"] },
+  { province: "广西", cities: ["南宁", "桂林", "柳州"] },
+  { province: "云南省", cities: ["昆明", "大理", "丽江", "曲靖"] },
+  { province: "贵州省", cities: ["贵阳", "遵义"] },
+  { province: "山西省", cities: ["太原", "大同", "运城", "长治"] },
+  { province: "黑龙江省", cities: ["哈尔滨", "大庆", "齐齐哈尔", "牡丹江"] },
+  { province: "吉林省", cities: ["长春", "吉林"] },
+  { province: "内蒙古", cities: ["呼和浩特", "包头", "鄂尔多斯", "赤峰"] },
+  { province: "海南省", cities: ["海口", "三亚"] },
+  { province: "甘肃省", cities: ["兰州", "天水"] },
+  { province: "其他省区", cities: ["拉萨", "西宁", "银川", "乌鲁木齐", "喀什"] },
+];
+
+const GLOBAL_CITY_PRESETS: Array<{
+  key: string;
+  countryCode: string;
+  countryName: string;
+}> = [
+  { key: "tokyo", countryCode: "JP", countryName: "日本" },
+  { key: "osaka", countryCode: "JP", countryName: "日本" },
+  { key: "kyoto", countryCode: "JP", countryName: "日本" },
+  { key: "seoul", countryCode: "KR", countryName: "韩国" },
+  { key: "singapore", countryCode: "SG", countryName: "新加坡" },
+  { key: "london", countryCode: "GB", countryName: "英国" },
+  { key: "manchester", countryCode: "GB", countryName: "英国" },
+  { key: "edinburgh", countryCode: "GB", countryName: "英国" },
+  { key: "new york", countryCode: "US", countryName: "美国" },
+  { key: "los angeles", countryCode: "US", countryName: "美国" },
+  { key: "san francisco", countryCode: "US", countryName: "美国" },
+  { key: "boston", countryCode: "US", countryName: "美国" },
+  { key: "seattle", countryCode: "US", countryName: "美国" },
+  { key: "toronto", countryCode: "CA", countryName: "加拿大" },
+  { key: "vancouver", countryCode: "CA", countryName: "加拿大" },
+  { key: "sydney", countryCode: "AU", countryName: "澳大利亚" },
+  { key: "melbourne", countryCode: "AU", countryName: "澳大利亚" },
+  { key: "paris", countryCode: "FR", countryName: "法国" },
+  { key: "berlin", countryCode: "DE", countryName: "德国" },
+  { key: "munich", countryCode: "DE", countryName: "德国" },
+  { key: "madrid", countryCode: "ES", countryName: "西班牙" },
+  { key: "kuala lumpur", countryCode: "MY", countryName: "马来西亚" },
+  { key: "bangkok", countryCode: "TH", countryName: "泰国" },
+];
+
+export const CITY_PRESET_GROUPS: Array<{
+  group: string;
+  items: PresetCityOption[];
+}> = [
+  ...CHINA_PROVINCE_GROUPS.map((group) => ({
+    group: group.province,
+    items: group.cities
+      .map((cityKey) => {
+        const coord = CHINA_CITY_COORDS[cityKey];
+        if (!coord) return null;
+        const displayCity = coord.zhName ?? `${cityKey}市`;
+        const province =
+          group.province === "直辖市与港澳台" ? displayCity : group.province;
+        return {
+          city: displayCity,
+          province,
+          countryCode: "CN",
+          countryName: "中国",
+          lat: coord.lat,
+          lng: coord.lng,
+        };
+      })
+      .filter((item): item is PresetCityOption => item !== null),
+  })),
+  {
+    group: "海外常见留学与工作城市",
+    items: GLOBAL_CITY_PRESETS.map((entry) => {
+      const coord = GLOBAL_CITY_COORDS[entry.key];
+      if (!coord) return null;
+      return {
+        city: coord.zhName ?? entry.key,
+        province: entry.countryName,
+        countryCode: entry.countryCode,
+        countryName: entry.countryName,
+        lat: coord.lat,
+        lng: coord.lng,
+      };
+    }).filter((item): item is PresetCityOption => item !== null),
+  },
+];
+
+const PRESET_CITY_LOOKUP = new Map<string, PresetCityOption>();
+for (const group of CITY_PRESET_GROUPS) {
+  for (const item of group.items) {
+    PRESET_CITY_LOOKUP.set(item.city, item);
+    PRESET_CITY_LOOKUP.set(normalizeCnAdminName(item.city), item);
+  }
+}
+
+export function resolvePresetCityOption(
+  cityName: string | null | undefined,
+): PresetCityOption | null {
+  if (!cityName) return null;
+  const trimmed = cityName.trim();
+  if (!trimmed) return null;
+  return (
+    PRESET_CITY_LOOKUP.get(trimmed) ??
+    PRESET_CITY_LOOKUP.get(normalizeCnAdminName(trimmed)) ??
+    null
+  );
 }
