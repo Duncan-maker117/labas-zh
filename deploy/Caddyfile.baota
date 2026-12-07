@@ -1,0 +1,31 @@
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	encode gzip zstd
+
+	# 动态替换的个人收款码与微信二维码目录（挂载在 /srv/pay，修改后无需重新打包前端）
+	handle_path /pay/* {
+		root * /srv/pay
+		file_server
+	}
+
+	# 后端认证、tRPC 接口、健康检查与站点地图统一反代到 server:3000
+	# 外层由宝塔 Nginx 终止 HTTPS 并传入 X-Forwarded-Proto，此处不覆盖协议头
+	@backend {
+		path /api/* /trpc/* /health /health/* /sitemap.xml
+	}
+	handle @backend {
+		reverse_proxy server:3000
+	}
+
+	# 前端单页应用静态资源与路由回退
+	handle {
+		root * /usr/share/caddy
+		try_files {path} /index.html
+		file_server
+	}
+}

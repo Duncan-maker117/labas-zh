@@ -1,0 +1,87 @@
+name: duncan-prod
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-labas_prod}
+      POSTGRES_USER: ${POSTGRES_USER:-labas_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 deploy/.env.prod 中设置 POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-labas_app} -d ${POSTGRES_DB:-labas_prod}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?请在 deploy/.env.prod 中设置 REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-labas_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-labas_prod}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?请在 deploy/.env.prod 中设置至少32位随机密钥}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?请在 deploy/.env.prod 中设置 BETTER_AUTH_URL}
+      CORS_ORIGIN: ${CORS_ORIGIN:?请在 deploy/.env.prod 中设置 CORS_ORIGIN}
+      API_KEY_ENCRYPTION_KEY: ${API_KEY_ENCRYPTION_KEY:?请在 deploy/.env.prod 中设置至少32位随机密钥}
+      SMTP_HOST: ${SMTP_HOST:?请在 deploy/.env.prod 中设置 SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:?请在 deploy/.env.prod 中设置 SMTP_FROM}
+      FREE_CREDITS_ENABLED: ${FREE_CREDITS_ENABLED:-true}
+      FREE_CREDITS_MAX_POOL: ${FREE_CREDITS_MAX_POOL:-50000000}
+      DEFAULT_SIGNUP_CREDIT_TOKENS: ${DEFAULT_SIGNUP_CREDIT_TOKENS:-50000}
+      PLATFORM_AI_BASE_URL: ${PLATFORM_AI_BASE_URL:-https://api.deepseek.com/v1}
+      PLATFORM_AI_MODEL: ${PLATFORM_AI_MODEL:-deepseek-chat}
+      PLATFORM_AI_API_KEY: ${PLATFORM_AI_API_KEY:-}
+      CLOUDFLARE_TURNSTILE_SECRET_KEY: ${CLOUDFLARE_TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_DISABLED: ${TURNSTILE_DISABLED:-true}
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        VITE_SERVER_URL: ${VITE_SERVER_URL:?请在 deploy/.env.prod 中设置 VITE_SERVER_URL}
+        VITE_SITE_URL: ${VITE_SITE_URL:?请在 deploy/.env.prod 中设置 VITE_SITE_URL}
+        VITE_CLOUDFLARE_TURNSTILE_SITE_KEY: ${VITE_CLOUDFLARE_TURNSTILE_SITE_KEY:-}
+        VITE_BLOG_ENABLED: "false"
+        VITE_GOOGLE_AUTH_ENABLED: "false"
+        VITE_DEVTOOLS_ENABLED: "false"
+    restart: unless-stopped
+    depends_on:
+      - server
+    # 仅监听本机回环端口，避开宝塔面板 Nginx 占用的 80/443，再由宝塔站点做 HTTPS 反向代理
+    ports:
+      - "127.0.0.1:${BAOTA_WEB_PORT:-8080}:80"
+    volumes:
+      - ../apps/web/public/pay:/srv/pay:ro
+      - ./Caddyfile.baota:/etc/caddy/Caddyfile:ro
+
+volumes:
+  pg_data:
+  redis_data:
