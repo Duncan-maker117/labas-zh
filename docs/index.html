@@ -3,26 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DUNCAN 外语学习网站 | 静态预览</title>
+  <title>DUNCAN 外语学习网站 | 真实界面预览（雅思 / 托福 / JLPT / HSK / TOPIK / DELE）</title>
+  <meta name="description" content="DUNCAN AI 多语种外语考试练习平台静态预览：支持雅思 IELTS、托福 TOEFL iBT、日语 JLPT、汉语 HSK、德语歌德、韩语 TOPIK、西班牙语 DELE、阿拉伯语 TOAFL。">
   <style>
-    *{box-sizing:border-box}body{margin:0;background:#f7f5ef;color:#252445;font:16px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif}header{max-width:1200px;margin:auto;padding:24px 20px 12px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.brand{font-size:1.3rem;font-weight:800;letter-spacing:.08em;color:#241165}.repo{color:#34237c}h1{font-size:clamp(1.6rem,4vw,2.5rem);margin:24px 0 8px}p{margin:8px 0}.note{background:#ece8fa;padding:12px 16px;border-radius:12px;color:#3c3470}nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}button{border:1px solid #d2cde5;background:#fff;color:#3c3470;border-radius:999px;padding:9px 17px;cursor:pointer;font:inherit}button[aria-pressed=true]{background:#29196b;color:#fff;border-color:#29196b}main{max-width:1200px;margin:0 auto;padding:0 20px 40px}figure{margin:0;background:white;border:1px solid #e4e0ee;border-radius:14px;overflow:hidden;box-shadow:0 12px 35px #30285c15}figure img{width:100%;height:auto;display:block}figcaption{padding:12px 16px;color:#625f73}footer{max-width:1200px;margin:auto;padding:0 20px 30px;color:#625f73;font-size:.9rem}a{color:#34237c}
+    *{box-sizing:border-box}
+    body{margin:0;background:#f7f5ef;color:#252445;font:16px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif}
+    header{max-width:1200px;margin:auto;padding:24px 20px 12px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+    .brand{font-size:1.3rem;font-weight:800;letter-spacing:.08em;color:#241165}
+    .repo{color:#34237c;font-weight:600;text-decoration:none}
+    .repo:hover{text-decoration:underline}
+    h1{font-size:clamp(1.6rem,4vw,2.4rem);margin:20px 0 8px}
+    p{margin:8px 0}
+    .note{background:#ece8fa;padding:12px 16px;border-radius:12px;color:#3c3470;font-size:.95rem}
+    nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+    button{border:1px solid #d2cde5;background:#fff;color:#3c3470;border-radius:999px;padding:8px 16px;cursor:pointer;font:inherit;font-size:.92rem;transition:all .15s}
+    button:hover{border-color:#29196b}
+    button[aria-pressed=true]{background:#29196b;color:#fff;border-color:#29196b}
+    main{max-width:1200px;margin:0 auto;padding:0 20px 40px}
+    figure{margin:0;background:#fff;border:1px solid #e4e0ee;border-radius:14px;overflow:hidden;box-shadow:0 12px 35px #30285c15}
+    figure img{width:100%;height:auto;display:block;max-height:82vh;object-fit:contain;background:#f7f5ef}
+    figcaption{padding:12px 16px;color:#625f73;border-top:1px solid #ece8f4}
+    footer{max-width:1200px;margin:auto;padding:0 20px 30px;color:#625f73;font-size:.9rem}
+    a{color:#34237c}
   </style>
 </head>
 <body>
   <header>
-    <div class="top"><span class="brand">DUNCAN</span><a class="repo" href="https://github.com/Duncan-maker117/labas-zh">查看 GitHub 项目 →</a></div>
-    <h1>外语学习网站 · 界面预览</h1>
-    <p>从首页到学习概览，看看 DUNCAN 的页面设计。</p>
-    <p class="note"><strong>这是静态截图预览。</strong>可切换页面，但不能登录、做题或使用 AI；截图拍摄于 2026 年 10 月 24 日，可能与最新代码不同。</p>
+    <div class="top"><span class="brand">DUNCAN 外语考试练习平台</span><a class="repo" href="https://github.com/Duncan-maker117/labas-zh">查看 GitHub 项目源码 →</a></div>
+    <h1>真实界面与实操预览</h1>
+    <p>覆盖 IELTS 雅思、TOEFL 托福、JLPT 日语、HSK 汉语、Goethe 德语、TOPIK 韩语、DELE 西班牙语、TOAFL 阿拉伯语 8 大考试，从公开题库刷题到 AI 真实考纲出题与双地图学习广场。</p>
+    <p class="note"><strong>这是基于真实本地运行界面的静态高清展示（2026 年 12 月实拍）。</strong>点击下方标签切换不同页面查看实际效果；完整交互与 AI 出题需在本地或已部署服务器上体验。</p>
     <nav aria-label="选择预览页面">
-      <button type="button" aria-pressed="true" data-image="home.png" data-label="首页">首页</button>
-      <button type="button" aria-pressed="false" data-image="login.png" data-label="登录页">登录页</button>
-      <button type="button" aria-pressed="false" data-image="dashboard.png" data-label="学习概览">学习概览</button>
-      <button type="button" aria-pressed="false" data-image="mobile.png" data-label="手机首页">手机首页</button>
+      <button type="button" aria-pressed="true" data-image="home.png" data-label="首页主视觉与个人 IP 形象">首页主视觉</button>
+      <button type="button" aria-pressed="false" data-image="landing-previews.png" data-label="首页内嵌真实组卷与模考界面预览">实操预览卡片</button>
+      <button type="button" aria-pressed="false" data-image="landing-ai-preview.png" data-label="首页内嵌 AI 考纲出题预览">AI 预览卡片</button>
+      <button type="button" aria-pressed="false" data-image="generate.png" data-label="AI 考试出题中心（8 大语种与真实题量）">AI 考试出题</button>
+      <button type="button" aria-pressed="false" data-image="packages.png" data-label="八大考试公开精选练习套题">公开练习套题</button>
+      <button type="button" aria-pressed="false" data-image="community.png" data-label="中国与世界双地图实时学习广场">双地图学习广场</button>
+      <button type="button" aria-pressed="false" data-image="dashboard.png" data-label="学习概览与每日配额看板">学习概览</button>
+      <button type="button" aria-pressed="false" data-image="pricing.png" data-label="三档会员阶梯与扫码开通">会员中心</button>
+      <button type="button" aria-pressed="false" data-image="login.png" data-label="登录与注册界面">登录页</button>
+      <button type="button" aria-pressed="false" data-image="mobile.png" data-label="移动端响应式首页">手机首页</button>
     </nav>
   </header>
-  <main><figure><img id="preview" src="home.png" alt="DUNCAN 首页预览"><figcaption id="caption">首页 · 本地页面截图</figcaption></figure></main>
-  <footer>学习概览使用隔离测试会话和空数据。实际操作需要在本地启动项目；<a href="https://github.com/Duncan-maker117/labas-zh/blob/main/README.md">查看运行说明和功能介绍</a>。</footer>
+  <main><figure><img id="preview" src="home.png" alt="DUNCAN 首页主视觉预览"><figcaption id="caption">首页主视觉与个人 IP 形象 · 真实界面截图</figcaption></figure></main>
+  <footer>注：体验截图采用隔离演示会话拍摄，未包含任何真实用户隐私或 API 密钥。<a href="https://github.com/Duncan-maker117/labas-zh/blob/main/README.md">查看运行说明、上线部署指南与完整介绍</a>。</footer>
   <script>
     const preview = document.querySelector('#preview');
     const caption = document.querySelector('#caption');
@@ -30,8 +56,8 @@
     buttons.forEach(button => button.addEventListener('click', () => {
       buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       preview.src = button.dataset.image;
-      preview.alt = `DUNCAN ${button.dataset.label}预览`;
-      caption.textContent = `${button.dataset.label} · 本地页面截图`;
+      preview.alt = `DUNCAN ${button.dataset.label}`;
+      caption.textContent = `${button.dataset.label} · 真实界面截图`;
     }));
   </script>
 </body>

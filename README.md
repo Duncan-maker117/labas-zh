@@ -1,73 +1,122 @@
-# DUNCAN 外语学习网站
+# DUNCAN 外语学习网站（AI 驱动的多语种备考与在线刷题平台）
 
-这是面向中文用户的外语考试练习项目，基于 Labas 上游源码继续改造。主线是：**登录 → 选题或 AI 出题 → 组成套题 → 计时作答 → 查看结果与学习分析**。
+> 面向中文学习者打造的 **AI 外语考试练习、真实考纲模拟与多语种刷题平台**：全面支持 **英语学习（雅思 IELTS / 托福 TOEFL iBT）**、**日语能力考（JLPT N1–N5）**、**汉语水平考试（HSK）**、**歌德学院德语（Goethe-Zertifikat）**、**韩语（TOPIK）**、**西班牙语（DELE）** 与 **阿拉伯语（TOAFL）** 等 8 大国际语言考试。
 
-**[打开网站界面静态预览](https://duncan-maker117.github.io/labas-zh/)** · [截图与近期更新](静态演示.md) · [网站功能地图](01_项目资料/02_当前功能/网站功能地图.md) · [国内版精简清单](01_项目资料/03_国内版精简/精简清单与回退.md) · [问题与建议](01_项目资料/04_检查与建议/问题清单与迭代建议.md) · [验收记录](01_项目资料/04_检查与建议/验收记录.md)
+**[打开静态界面在线演示](https://duncan-maker117.github.io/labas-zh/)** · [近期界面截图与更新说明](静态演示.md) · [服务器上线部署指南](deploy/上线部署指南.md) · [网站功能地图](01_项目资料/02_当前功能/网站功能地图.md) · [国内版精简清单](01_项目资料/03_国内版精简/精简清单与回退.md) · [验收记录](01_项目资料/04_检查与建议/验收记录.md)
 
-[本地网站入口](http://127.0.0.1:3001) · [登录/创建账号](http://127.0.0.1:3001/login)。2026-10-24 已跑通本地注册、退出、重新登录、设置头像和进入学习首页；使用时前端、后端及 Docker 中的开发服务需要保持运行。Docker 登录不会自动创建网站账号。旧 Cloudflare 临时地址只保存在历史资料中，当前可达性未验证，不能作为正式演示交付。
+---
 
-## 当前能做什么
+## 核心定位与主流程
 
-- 中文默认界面，保留界面语言切换；目标外语试题保持原文。
-- 8 类语言考试目录：IELTS、TOEFL、JLPT、TOPIK、Goethe、DELE、TOAFL、HSK；近期代码扩展了阅读、听力、口语、写作的练习生成与作答支持，各考试范围以页面实际配置为准。
-- 登录与账户、公开/私有题库、套题与组卷、计时练习、答案与解析、历史、学习分析、排行榜。
-- 默认平台 AI，保留高级自带 Key；有后台生成队列、额度预留与结算、管理员配置及审核代码。
-- 印尼公考不进入国内新目录与默认推荐；海外社群、捐赠和原作者统计注入已移除。
+主线流程：**注册登录 → 刷公开固定题库或 AI 考纲出题 → 自由组卷 → 沉浸式计时模考 → 成绩统计、错题复盘与学习分析**。
 
-此前本地开发环境已验证 PostgreSQL、Redis 与账号登录链路；邮件使用开发环境 Mailpit，真实邮箱投递和 AI provider 尚未完整联调。支付没有接入，不能购买会员。完整官方考试、听力/口语实际体验及真实题目质量仍需进一步验收。
+无论你是冲刺 **雅思阅读 7.5+ / 托福 iBT 100+** 的英语学习者，还是准备 **JLPT / TOPIK / 德语歌德 / HSK / DELE / TOAFL** 的多语种考生，都可以用一套中文界面系统化完成日常刷题、AI 专项出题与全真模考训练。
 
-## 文件夹导航
+---
 
-```text
-外语学习网站/
-├── README.md                 中文总入口
-├── AGENTS.md                 项目规则、安全与 Git 要求
-├── 01_项目资料/               人看的功能、历史、精简与问题记录
-│   ├── 01_历史拆解/           以前的源码审计、上游需求与设计原件
-│   ├── 02_当前功能/           页面功能与源码地图
-│   ├── 03_国内版精简/         删除、关闭、保留与回退说明
-│   ├── 04_检查与建议/         问题优先级、验证结果与执行记录
-│   └── 05_UI品牌改造/         DUNCAN 品牌替换与 UI 专用聊天任务
-├── 02_品牌素材/               用户提供的 DUNCAN 原始标志与适配素材
-├── apps/
-│   ├── web/                  React/Vite 前端
-│   └── server/               Hono HTTP 服务
-├── packages/                 API、AI、数据库、认证、UI 与配置
-├── deploy/                   本地/部署配置
-└── scripts/                  本地环境及素材处理脚本
-```
+## 真实实操界面预览（2026-12 最新实拍）
 
-`apps/`、`packages/` 等保留工具要求的英文路径；这里只维护一份实际源码。上游产品说明和设计资料已归档到 [01_历史拆解](01_项目资料/01_历史拆解/README.md)，历史判断与当前状态分开。
+### 1. 首页展示 & 内嵌真实功能实操预览
+首页结合个人 IP 形象与真实业务界面快照，未登录即可直观了解 AI 出题、题库组卷与沉浸式模拟考场效果：
 
-当前对外名称与标志为 **DUNCAN**。品牌替换结果和浏览器预览见 [UI 品牌任务及完成记录](01_项目资料/05_UI品牌改造/UI专用聊天任务.md)，原始标志及素材生成方法见 [品牌素材](02_品牌素材/README.md)。
+| 首页主视觉与个人 IP 形象 | 首页内嵌真实界面：定制组卷 & 沉浸式模考 |
+| :---: | :---: |
+| ![DUNCAN 首页主视觉](docs/home.png) | ![DUNCAN 首页实操预览卡片](docs/landing-previews.png) |
+
+| 首页内嵌真实界面：AI 真实考纲出题预览 | 登录页与中文交互体验 |
+| :---: | :---: |
+| ![DUNCAN 首页 AI 出题实操预览](docs/landing-ai-preview.png) | ![DUNCAN 登录页](docs/login.png) |
+
+### 2. 真实应用功能页面
+
+| 学习概览与每日配额看板 | AI 考试出题中心（8 大语种 + 真实题量/分数段） |
+| :---: | :---: |
+| ![学习概览](docs/dashboard.png) | ![AI 考试出题](docs/generate.png) |
+
+| 8 大考试多难度公开练习套题 | 中国 / 世界双地图实时学习广场 |
+| :---: | :---: |
+| ![公开练习套题](docs/packages.png) | ![双地图学习广场](docs/community.png) |
+
+| 三档会员阶梯、额度说明与扫码开通 | 移动端响应式适配 |
+| :---: | :---: |
+| ![会员中心](docs/pricing.png) | <img src="docs/mobile.png" alt="移动端首页预览" width="260" /> |
+
+---
+
+## 核心功能亮点
+
+1. **8 大权威语言考试 & 真实考纲预设**
+   - 覆盖 **IELTS Academic（雅思学术类）**、**TOEFL iBT（托福）**、**JLPT（日语 N5–N1）**、**HSK（汉语 1–6 级）**、**Goethe-Zertifikat（歌德德语 A1–C2）**、**TOPIK（韩语 I/II）**、**DELE（西班牙语 A1–C2）**、**TOAFL（阿拉伯语）**。
+   - 内置官方 5 档分数段难度、各科目真题题量与计时预设（如雅思阅读单篇 13 题 / 全科 40 题、托福整卷、单科专项或全科模考），并按语种提供专属中文出题主题。
+2. **公开精选固定题库 + 自定义智能组卷**
+   - 仓库内自带可幂等导入的 **83 道全难度精选公开题目与 16 套公开练习套题**（覆盖 8 大考试多个题型与难度），支持免费体验用户每日限量畅刷与会员无限次刷题。
+   - 用户自建题目和套题支持 **公开 / 私密一键切换**，公开套题可供社区其他学习者直接练习与收藏。
+3. **双引擎 AI 出题与主观评估**
+   - 支持 **平台统一 AI 额度**（即开即用，支持会员每日次数与赠送 Tokens 额度控制）以及 **个人自备 OpenAI 兼容 API Key**（设置页加密保存，不限制平台每日次数）。
+   - 支持单题、多题、长阅读材料及多题型组卷生成，提供服务端实时任务队列、进度跟踪与失败返还预留额度机制。
+4. **中国 / 世界双地图学习广场**
+   - 学习广场支持切换 **中国省级地图** 与 **世界地图**，支持考生主动填写所在城市、开启自习专注计时并查看在线备考学友动态，严格保护隐私（绝不采集或暴露真实 IP）。
+5. **完整中文管理后台与会员体系**
+   - 后台管理涵盖用户权限、精选推荐、AI 生成任务、积分与兑换码、三档阶梯会员配置（月度 / 半年备考卡 / 年度畅学卡）、内容审核与平台公告，支持微信 / 支付宝收款码展示与人工开通流程。
+
+---
+
+## 技术栈（Monorepo 全栈架构）
+
+- **前端（Frontend）**：React 19 + Vite + TanStack Router + TanStack Query + shadcn/ui + Tailwind CSS + ECharts（中国/世界双地图）
+- **后端（Backend）**：Bun + Hono + tRPC（端到端类型安全 API）+ Better Auth（身份认证与邮箱验证）
+- **数据库与缓存（Database & Queue）**：PostgreSQL + Drizzle ORM（含完整版本化迁移 `packages/db/src/migrations`）+ Redis（任务队列与频率限制）
+- **AI 模块（AI Pipeline）**：统一兼容 OpenAI 接口规范的提示词、考纲预设、Zod 结构化校验与分步自检流水线
+
+## 目录结构
+
+- `apps/web`：前端应用（路由、真实页面视图、本地化文案、二维码与 IP 形象静态资源）
+- `apps/server`：后端服务入口（Hono、tRPC 路由挂载、CORS 与 Redis/DB 生命周期管理）
+- `packages/api`：核心业务接口、权限与会员配额策略（Entitlement）、AI 任务队列与公开题库导入脚本
+- `packages/ai`：8 大考试目录、真题题量与分数段预设（`exam-presets.ts`）、分步生成流水线与结构校验
+- `packages/db`：Drizzle PostgreSQL 数据表结构、SQL 迁移文件与种子数据
+- `packages/auth`：Better Auth 身份认证与管理员权限配置
+- `packages/ui`：共享 shadcn/ui 组件库与设计令牌
+- `deploy`：生产环境 Docker Compose（支持标准版与宝塔面板反代版）、数据库自动备份脚本与上线指南
+- `docs`：GitHub Pages 静态演示页面与最新实拍界面截图
+
+---
 
 ## 本地运行与检查
 
-包管理器使用根 `package.json` 指定的 **Bun 1.3.14**。运行前配置独立开发库、Redis、SMTP 和后端密钥，参考 `apps/server/.env.example` 与 `apps/web/.env.example`；不要把真实密钥提交 Git。
+> 本地运行需要 **Bun 1.3+**、**PostgreSQL** 和 **Redis**（仓库内 `packages/db/docker-compose.yml` 提供本地依赖一键启动）。
 
-```powershell
-bun install --frozen-lockfile
+```bash
+# 1. 安装依赖
+bun install
+
+# 2. 启动本地数据库与缓存（或自行配置 apps/server/.env 中的数据库连接）
+bun run db:start
+
+# 3. 执行数据库迁移并导入精选公开题库
+bun run db:migrate
+bun --cwd=packages/api src/scripts/import-public-bank.ts
+
+# 4. 启动前后端开发服务（前端默认 3001，后端默认 3000）
 bun run dev
+
+# 5. 类型检查、测试与生产构建
+bun run check-types
+bun test
+bun run build
 ```
 
-默认前端 `http://127.0.0.1:3001`，后端 `http://127.0.0.1:3000`。临时同域预览模式使用另一组端口，按 `apps/web/vite.config.ts` 和部署配置确认。
+生产环境上线（香港 / 海外轻量服务器 + 宝塔面板 HTTPS 反代）完整步骤请查看：[deploy/上线部署指南.md](deploy/上线部署指南.md)。
 
-打开 Docker Desktop 后，还需要运行网站前后端。已有开发环境可用 `scripts/start-local.ps1` 启动本地容器和两个应用。若只启动了前端且 3000 后端端口未监听，可在另一个终端执行 `bun run dev:server` 补齐后端；不要重复启动已占用端口的服务。后端连通可访问 `http://127.0.0.1:3000/api/auth/ok`，数据库/队列就绪可访问 `http://127.0.0.1:3000/health/ready`。
+---
 
-```powershell
-bun test ./apps/web/src/lib/__tests__
-bun run check-types --concurrency=1
-bun run build --concurrency=1
-```
+## 开源许可与致谢
 
-接口测试使用隔离 PGlite；涉及 `mock.module` 的集成文件建议逐个进程运行，避免全局 mock 相互污染。具体已验证结果见 [验收记录](01_项目资料/04_检查与建议/验收记录.md)。
+- 版权与开源协议：本项目基于 [LICENSE](LICENSE)（AGPL-3.0）开源。
+- 上游致谢：基于 `rogasper/labas-bahasa` 源码进行深度中文适配、多语种真题考纲化改造与功能扩展。
 
-`scripts/setup-local.ps1` 会创建隔离服务并运行开发库迁移/seed，只有确认其本地库目标后再执行；本次没有运行。`scripts/start-local.ps1` 用于已有隔离环境。部署配置可参考 [Coolify 原始技术说明](deploy/COOLIFY.md)，其中发布前提仍需按当前环境重新核对。
+---
 
-## 数据、上线与版本
+## Keywords / 关键词索引
 
-业务数据由 PostgreSQL 保存；Redis 负责后台队列。Git 只能回退源码，不能代替用户数据备份。部署前需分别验收前端、后端、数据库、Redis、邮件与 AI，不以页面能打开代替完整可用。
-
-每项完整改动保存本地提交。回退优先 `git revert <提交号>`；用户自行部署，本地提交不会自动上传或发布。
-
-上游项目为 `rogasper/labas-bahasa`，许可证见 [LICENSE](LICENSE)。当前项目保留原许可与来源；付费/会员另行定义套餐、支付渠道和服务端权益后实现。
+`外语学习` `英语学习` `雅思 IELTS` `托福 TOEFL iBT` `日语学习 JLPT` `汉语水平考试 HSK` `德语歌德考试 Goethe-Zertifikat` `韩语 TOPIK` `西班牙语 DELE` `阿拉伯语 TOAFL` `AI出题` `AI刷题` `模拟考试系统` `在线题库` `language-learning` `exam-practice` `ai-quiz-generator` `ielts` `toefl` `jlpt` `hsk` `topik` `react` `hono` `trpc` `drizzle-orm` `postgresql` `bun`
