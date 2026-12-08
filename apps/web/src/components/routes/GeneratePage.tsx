@@ -582,7 +582,7 @@ export function RouteComponent() {
             </span>
           </div>
           <Link to="/pricing" className="text-xs font-bold text-[var(--matcha-700)] hover:underline">
-            {isAdmin ? "管理会员与权益 →" : isMember ? "查看会员权益 →" : "升级会员解锁单次 40~80 题完整真题 →"}
+            {isAdmin ? "管理会员与权益 →" : isMember ? "查看会员权益 →" : "升级会员解锁最高 120 题完整全科真题 →"}
           </Link>
         </div>
       )}
@@ -757,7 +757,7 @@ export function RouteComponent() {
               {questionPresets.map((p) => {
                 const exceedsLimit = p.value > maxAllowedQuestions;
                 const needsMember =
-                  exceedsLimit && useFreeCredits && p.value <= 80;
+                  exceedsLimit && useFreeCredits && !isMember && p.value <= 120;
                 const isActive = questionCount === p.value && !exceedsLimit;
                 return (
                   <button
@@ -769,7 +769,7 @@ export function RouteComponent() {
                     disabled={exceedsLimit}
                     title={
                       needsMember
-                        ? `当前档位单次最高 ${maxAllowedQuestions} 题，升级更高档会员可解锁单次最高 80 题`
+                        ? "普通用户平台 AI 单次最多 20 题，开通任意会员即可使用账户内会员额度解锁全部完整真题（最高 120 题）"
                         : exceedsLimit
                           ? `超出当前单次上限（${maxAllowedQuestions} 题），可切换个人 API Key 或分次练习`
                           : undefined
@@ -813,8 +813,8 @@ export function RouteComponent() {
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--warm-charcoal)] bg-[var(--oat-light)]/60 px-3.5 py-2.5 rounded-[var(--radius-md)]">
                   <span>
                     {!isMember
-                      ? "提示：普通用户平台 AI 单次最多 20 题；开通会员按套餐单次可解锁 40~80 题，超过上限的大卷可使用个人 API Key 或分次练习。"
-                      : `提示：当前会员套餐平台 AI 单次最多 ${maxAllowedQuestions} 题（年卡最高 80 题）；更长全卷可展开上方「高级选项」使用个人 API Key。`}
+                      ? "提示：普通用户平台 AI 单次最多 20 题；开通任意会员即可使用账户内平台 AI 额度解锁最高 120 题（覆盖雅思 85 题等完整全科真题）。"
+                      : `提示：当前账号单次最高支持 ${maxAllowedQuestions} 题，直接消耗账户内平台 AI 额度；超过 120 题请拆分为多场模考。`}
                   </span>
                   {!isMember && (
                     <Link

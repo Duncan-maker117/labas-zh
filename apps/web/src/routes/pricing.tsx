@@ -209,7 +209,7 @@ function PricingPage() {
               plan.code !== "monthly" && monthlyBase > 0
                 ? Math.round((monthlyEquivalent / monthlyBase) * 100) / 10
                 : null;
-            const maxQ = plan.maxQuestionsPerTask ?? (plan.code === "yearly" ? 80 : plan.code === "half_year" ? 60 : 40);
+            const maxQ = plan.maxQuestionsPerTask && plan.maxQuestionsPerTask >= 120 ? plan.maxQuestionsPerTask : 120;
 
             return (
               <button
@@ -327,7 +327,7 @@ function PricingPage() {
                     <td className="px-4 py-3 text-[var(--warm-charcoal)]">20 题（局部练习）</td>
                     {plans.map((p) => (
                       <td key={p.code} className="px-4 py-3 font-bold">
-                        {p.maxQuestionsPerTask ?? 40} 题
+                        120 题（全科完整真题）
                       </td>
                     ))}
                   </tr>

@@ -50,9 +50,9 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
       durationDays: 30,
       priceYuan: 39,
       dailyAiLimit: 15,
-      maxQuestionsPerTask: 40,
+      maxQuestionsPerTask: 120,
       bonusTokens: 400_000,
-      description: "适合考前 1 个月短期冲刺：全站公开题库不限次刷，单次支持最高 40 题整科真题模考。",
+      description: "适合考前 1 个月短期冲刺：全站公开题库不限次刷，解锁平台 AI 完整真题大卷（最高 120 题）。",
     },
     half_year: {
       code: "half_year",
@@ -61,9 +61,9 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
       durationDays: 180,
       priceYuan: 139,
       dailyAiLimit: 35,
-      maxQuestionsPerTask: 60,
+      maxQuestionsPerTask: 120,
       bonusTokens: 3_600_000,
-      description: "折合约 ¥23.2/月：每日 AI 次数提升至 35 次，单次支持 60 题长卷，月均赠额为月卡 1.5 倍。",
+      description: "折合约 ¥23.2/月：每日 AI 次数翻倍+，赠送 360 万平台 AI 额度（月均 60 万，畅刷全套真题）。",
     },
     yearly: {
       code: "yearly",
@@ -72,9 +72,9 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
       durationDays: 365,
       priceYuan: 219,
       dailyAiLimit: 80,
-      maxQuestionsPerTask: 80,
+      maxQuestionsPerTask: 120,
       bonusTokens: 10_000_000,
-      description: "折合约 ¥18.0/月：每日 80 次 AI + 单次 80 题多科联考大卷，千万级平台额度全年安心备考。",
+      description: "折合约 ¥18.0/月：每日 80 次 AI + 1,000 万平台 AI 额度，全年任意整套真题与批改闭眼冲。",
     },
   },
   authorContact: {
@@ -295,7 +295,7 @@ export async function getUserEntitlement(userId: string, now = new Date()) {
 
   const aiLimit = isAdmin ? null : activePlan ? activePlan.dailyAiLimit : settings.freeDailyAiLimit;
   const aiRemaining = aiLimit === null ? null : Math.max(0, aiLimit - aiUsed);
-  const aiMaxQuestionsPerTask = isAdmin ? 120 : activePlan ? activePlan.maxQuestionsPerTask : 20;
+  const aiMaxQuestionsPerTask = isMember ? 120 : 20;
 
   return {
     isAdmin,

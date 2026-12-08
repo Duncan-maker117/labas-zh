@@ -30,7 +30,7 @@ export async function assertDailyAiBudget(tx: Parameters<Parameters<typeof db.tr
   ));
   const activeSub = await getActiveSubscription(tx, userId);
   const multiplier = activeSub
-    ? PLAN_DAILY_BUDGET_MULTIPLIER[activeSub.planCode] ?? 4
+    ? PLAN_DAILY_BUDGET_MULTIPLIER[activeSub.planCode] ?? 6
     : 1;
   const personalDailyLimit = PLATFORM_USER_DAILY_LIMIT * multiplier;
   if (Number(usage?.personal ?? 0) + budget > personalDailyLimit) throwBadRequest("Daily AI allowance reached. Try again tomorrow");
