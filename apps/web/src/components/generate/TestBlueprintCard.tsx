@@ -1,3 +1,4 @@
+import { estimatePracticeMinutes, getExamProfile } from "@labas/ai/exam-catalog";
 import { sectionLabel } from "@/lib/format";
 import { Button } from "@labas/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@labas/ui/components/card";
@@ -9,9 +10,14 @@ interface TestBlueprintCardProps {
   examType: string;
   examProfile?: string;
   selectedSections: string[];
+  sectionSplits?: Array<{ section: string; count: number }> | null;
   selectedFormats: string[];
+  isCustomFormats: boolean;
+  difficultyTitle: string;
+  difficultyRange: string;
+  topicSummary: string;
   questionCount: number;
-  weaknessAlign: number;
+  officialTotalQuestions: number;
   mode: "quick" | "agentic";
   setMode: (mode: "quick" | "agentic") => void;
   activeCount: number;
@@ -26,9 +32,14 @@ export function TestBlueprintCard({
   examType,
   examProfile,
   selectedSections,
+  sectionSplits,
   selectedFormats,
+  isCustomFormats,
+  difficultyTitle,
+  difficultyRange,
+  topicSummary,
   questionCount,
-  weaknessAlign,
+  officialTotalQuestions,
   mode,
   setMode,
   activeCount,
@@ -40,9 +51,18 @@ export function TestBlueprintCard({
   onDismissError,
 }: TestBlueprintCardProps & { onDismissError?: () => void }) {
   const { ui, locale } = useLocale();
+  const examName = EXAM_TYPES.find((t) => t.id === examType)?.name ?? examType;
+  const profileObj = getExamProfile(examType, examProfile);
+  const displayExam =
+    profileObj && profileObj.name !== examName
+      ? `${examName} · ${ui(profileObj.name)}`
+      : examName;
+
   const sectionNames = selectedSections
     .map((id) => sectionLabel(id, ui, { examType, examProfile }))
     .filter(Boolean);
+
+  const estimatedMinutes = estimatePracticeMinutes(examType, selectedSections, questionCount, examProfile);
 
   return (
     <div className="lg:col-span-4 sticky top-8">
@@ -53,59 +73,79 @@ export function TestBlueprintCard({
             <CardTitle className="font-headline text-xl text-[var(--clay-black)]">{ui("Test Blueprint")}</CardTitle>
           </div>
         </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="flex justify-between items-center pb-4 border-b border-[var(--oat-border)]">
-            <span className="text-[var(--warm-charcoal)]">{ui("Ujian")}</span>
-            <span className="font-bold text-[var(--clay-black)]">
-              {EXAM_TYPES.find((t) => t.id === examType)?.name}
-            </span>
-          </div>
-          <div className="flex justify-between items-center pb-4 border-b border-[var(--oat-border)]">
-            <span className="text-[var(--warm-charcoal)]">{ui("Section")}</span>
-            <span className="font-bold text-[var(--clay-black)] text-right">
-              {sectionNames.join(" + ")}
-            </span>
-          </div>
-          <div className="flex justify-between items-center pb-4 border-b border-[var(--oat-border)]">
-            <span className="text-[var(--warm-charcoal)]">{ui("Jumlah Soal")}</span>
-            <span className="font-bold text-[var(--clay-black)]">{questionCount} {ui("Soal")}</span>
-          </div>
-          <div className="flex justify-between items-center pb-4 border-b border-[var(--oat-border)]">
-            <span className="text-[var(--warm-charcoal)]">{ui("Format")}</span>
-            <span className="font-bold text-[var(--clay-black)]">{selectedFormats.length} {ui("Jenis")}</span>
-          </div>
-          <div className="flex justify-between items-center pb-4 border-b border-[var(--oat-border)]">
-            <span className="text-[var(--warm-charcoal)]">{ui("Estimasi Durasi")}</span>
-            <span className="font-bold text-[var(--clay-black)]">{questionCount * 2} {ui("Menit")}</span>
+        <CardContent className="space-y-4">
+          <div className="flex justify-between items-start gap-3 pb-3 border-b border-[var(--oat-border)]">
+            <span className="text-[var(--warm-charcoal)] shrink-0">{ui("Ujian")}</span>
+            <span className="font-bold text-[var(--clay-black)] text-right">{displayExam}</span>
           </div>
 
-          {/* AI Confidence Score */}
-          <div className="bg-[var(--oat-light)] rounded-[var(--radius-lg)] p-6 flex flex-col items-center gap-4 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[var(--matcha-600)] to-transparent" />
-            <span className="text-xs font-label uppercase tracking-widest text-[var(--warm-charcoal)] font-bold">{ui("AI Confidence Score")}</span>
-            <div className="relative flex items-center justify-center">
-              <svg className="w-32 h-32 transform -rotate-90">
-                <circle className="text-[var(--warm-silver)]" cx="64" cy="64" fill="transparent" r="56" stroke="currentColor" strokeWidth="8" />
-                <circle
-                  className="text-[var(--matcha-600)]"
-                  cx="64"
-                  cy="64"
-                  fill="transparent"
-                  r="56"
-                  stroke="currentColor"
-                  strokeDasharray="351.85"
-                  strokeDashoffset={351.85 - (351.85 * (weaknessAlign / 100))}
-                  strokeWidth="8"
-                />
-              </svg>
-              <span className="absolute text-3xl font-headline font-extrabold text-[var(--clay-black)]">{Math.round(weaknessAlign)}%</span>
+          <div className="flex justify-between items-start gap-3 pb-3 border-b border-[var(--oat-border)]">
+            <span className="text-[var(--warm-charcoal)] shrink-0">{ui("Section")}</span>
+            <div className="text-right">
+              <div className="font-bold text-[var(--clay-black)]">{sectionNames.join(" + ")}</div>
+              {sectionSplits && sectionSplits.length > 1 && (
+                <div className="text-xs text-[var(--warm-charcoal)] mt-1">
+                  {sectionSplits
+                    .map((s) => `${sectionLabel(s.section, ui, { examType, examProfile })} ${s.count}`)
+                    .join(" · ")}
+                </div>
+              )}
             </div>
-            <p className="text-[11px] text-center text-[var(--warm-charcoal)] px-2 leading-tight">{ui("Probabilitas tinggi untuk mengatasi blindspot linguistik utama.")}</p>
+          </div>
+
+          <div className="flex justify-between items-start gap-3 pb-3 border-b border-[var(--oat-border)]">
+            <span className="text-[var(--warm-charcoal)] shrink-0">{ui("Jumlah Soal")}</span>
+            <div className="text-right">
+              <div className="font-bold text-[var(--clay-black)]">
+                {questionCount} {ui("Soal")}
+              </div>
+              <div className="text-xs text-[var(--warm-charcoal)] mt-0.5">
+                {locale === "zh-CN"
+                  ? `官方真题标准 ${officialTotalQuestions} 题`
+                  : `Official paper: ${officialTotalQuestions}`}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-between items-start gap-3 pb-3 border-b border-[var(--oat-border)]">
+            <span className="text-[var(--warm-charcoal)] shrink-0">{ui("Tingkat Kesulitan")}</span>
+            <div className="text-right">
+              <div className="font-bold text-[var(--clay-black)]">{difficultyTitle}</div>
+              <div className="text-xs text-[var(--matcha-800)] font-medium mt-0.5">{difficultyRange}</div>
+            </div>
+          </div>
+
+          <div className="flex justify-between items-start gap-3 pb-3 border-b border-[var(--oat-border)]">
+            <span className="text-[var(--warm-charcoal)] shrink-0">{ui("Topik")}</span>
+            <span className="font-semibold text-sm text-[var(--clay-black)] text-right max-w-[180px] truncate" title={topicSummary}>
+              {topicSummary}
+            </span>
+          </div>
+
+          <div className="flex justify-between items-center gap-3 pb-3 border-b border-[var(--oat-border)]">
+            <span className="text-[var(--warm-charcoal)] shrink-0">{ui("Format")}</span>
+            <span className="font-bold text-sm text-[var(--clay-black)] text-right">
+              {isCustomFormats
+                ? locale === "zh-CN"
+                  ? `自定义 ${selectedFormats.length} 种题型`
+                  : `${selectedFormats.length} ${ui("Jenis")}`
+                : locale === "zh-CN"
+                  ? `真题自动配齐（${selectedFormats.length} 种）`
+                  : `Auto-matched (${selectedFormats.length})`}
+            </span>
+          </div>
+
+          <div className="flex justify-between items-center pb-3 border-b border-[var(--oat-border)]">
+            <span className="text-[var(--warm-charcoal)]">{ui("Estimasi Durasi")}</span>
+            <span className="font-bold text-[var(--clay-black)]">
+              {locale === "zh-CN" ? `约 ${estimatedMinutes} 分钟` : `~${estimatedMinutes} ${ui("Menit")}`}
+            </span>
           </div>
 
           {/* Mode Toggle */}
           <div className="flex gap-1 p-1 rounded-[var(--radius-lg)] bg-[var(--oat-light)]">
             <button
+              type="button"
               onClick={() => setMode("quick")}
               className={`flex-1 py-2.5 px-3 rounded-[var(--radius-md)] text-sm font-semibold transition-all flex items-center justify-center gap-2 min-h-[44px] ${
                 mode === "quick"
@@ -113,8 +153,10 @@ export function TestBlueprintCard({
                   : "text-[var(--warm-charcoal)] hover:text-[var(--clay-black)]"
               }`}
             >
-              <MaterialIcon name="flash_on" className="text-sm" />{ui("Quick")}</button>
+              <MaterialIcon name="flash_on" className="text-sm" />{ui("Quick")}
+            </button>
             <button
+              type="button"
               onClick={() => setMode("agentic")}
               className={`flex-1 py-2.5 px-3 rounded-[var(--radius-md)] text-sm font-semibold transition-all flex items-center justify-center gap-2 min-h-[44px] ${
                 mode === "agentic"
@@ -122,7 +164,8 @@ export function TestBlueprintCard({
                   : "text-[var(--warm-charcoal)] hover:text-[var(--clay-black)]"
               }`}
             >
-              <MaterialIcon name="psychology" className="text-sm" />{ui("Agentic")}</button>
+              <MaterialIcon name="psychology" className="text-sm" />{ui("Agentic")}
+            </button>
           </div>
 
           {mode === "agentic" && (
@@ -158,6 +201,7 @@ export function TestBlueprintCard({
                 <span className="flex-1">{error}</span>
                 {onDismissError && (
                   <button
+                    type="button"
                     onClick={onDismissError}
                     className="shrink-0 p-1 rounded hover:bg-[var(--pomegranate-400)]/10 transition-colors"
                     aria-label={ui("Tutup error")}

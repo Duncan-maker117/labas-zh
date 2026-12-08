@@ -1,52 +1,76 @@
-import { getExamProfile, getExamSections } from "@labas/ai/exam-catalog";
+import {
+  computeExamSectionSplit,
+  getDifficultyBand,
+  getExamDifficultyBands,
+  getExamFormats,
+  getExamProfile,
+  getExamQuestionCountPresets,
+  getExamSections,
+  getExamTopics,
+  getOfficialTotalQuestionCount,
+} from "@labas/ai/exam-catalog";
 import { ExamScope } from "@/components/exam/ExamScope";
-import { formatLabel } from "@/lib/format";
+import { formatLabel, sectionLabel } from "@/lib/format";
 import { defaultSectionFormat, supportsSectionFormat } from "@labas/ai/practice-policy";
 import { AiServiceCard } from "@/components/generate/AiServiceCard";
 import { UpgradeDialog, isQuotaErrorMessage, stripQuotaCode } from "@/components/billing/UpgradeDialog";
 import { aiServiceCopy, aiServiceError } from "@/lib/ai-service-copy";
-import { generationTokenBudget, PLATFORM_MAX_QUESTIONS } from "@labas/api/lib/generation-policy";
+import {
+  generationTokenBudget,
+  PLATFORM_MEMBER_MAX_QUESTIONS,
+  platformMaxQuestionsForUser,
+} from "@labas/api/lib/generation-policy";
 import { LocalizedValue } from "@/components/ui/LocalizedText";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
-import { authClient } from "@/lib/auth-client";
 import { trpc } from "@/utils/trpc";
 import { useApiKeys } from "@/hooks/use-api-key";
-import { useGenerationJobs, type CompletedResult } from "@/hooks/use-generation-jobs";
+import { useGenerationJobs } from "@/hooks/use-generation-jobs";
 import { trackUmamiEvent, AnalyticsEvent } from "@/lib/umami";
 import { Button } from "@labas/ui/components/button";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 import { TestBlueprintCard } from "@/components/generate/TestBlueprintCard";
 import { ResultSection } from "@/components/generate/ResultSection";
 import { PageTour, TourHelpButton } from "@/components/TourGuide";
-import {
-  EXAM_TYPES,
-  SECTIONS,
-  FORMATS,
-  TOPICS,
-  DIFFICULTIES,
-  QUESTION_COUNT_PRESETS,
-} from "@/lib/generate-constants";
+import { EXAM_TYPES, SECTIONS, FORMATS } from "@/lib/generate-constants";
 import "flag-icons/css/flag-icons.min.css";
 import type { Step } from "react-joyride";
 import { useLocale } from "@/lib/locale";
 import { useStudyActivityStore } from "@/stores/study-activity";
 
 const MAX_PARALLEL = 3;
+const BYOK_MAX_QUESTIONS = 120;
 
+function getDefaultOfficialFormats(
+  examType: string,
+  sections: readonly string[],
+  examProfile?: string,
+): string[] {
+  const collected: string[] = [];
+  for (const sec of sections) {
+    const allowed = getExamFormats(examType, sec, examProfile);
+    if (allowed.length === 0) {
+      collected.push(defaultSectionFormat(sec, examType, examProfile));
+    } else {
+      for (const fmt of allowed) {
+        if (!collected.includes(fmt)) collected.push(fmt);
+      }
+    }
+  }
+  return collected;
+}
 
 export function RouteComponent() {
   const { locale, ui } = useLocale();
+  const isZh = locale === "zh-CN";
   const { configs, hasConfigs } = useApiKeys();
 
-  const [selectedKeyId, setSelectedKeyId] = useState<string>(
-    configs[0]?.id ?? "",
-  );
+  const [selectedKeyId, setSelectedKeyId] = useState<string>(configs[0]?.id ?? "");
 
   useEffect(() => {
     if (configs.length > 0 && !configs.find((c) => c.id === selectedKeyId)) {
-      setSelectedKeyId(configs[0].id);
+      setSelectedKeyId(configs[0]!.id);
     }
   }, [configs, selectedKeyId]);
 
@@ -54,10 +78,16 @@ export function RouteComponent() {
   const [useFreeCredits, setUseFreeCredits] = useState(true);
   const aiText = aiServiceCopy(locale);
 
-  const myCredit = useQuery(
-    { ...trpc.admin.getMyCredit.queryOptions(), refetchInterval: (query) => (query.state.data?.reservedAllowance ?? 0) > 0 ? 3000 : false },
-  );
+  const myCredit = useQuery({
+    ...trpc.admin.getMyCredit.queryOptions(),
+    refetchInterval: (query) => ((query.state.data?.reservedAllowance ?? 0) > 0 ? 3000 : false),
+  });
   const billingStatus = useQuery(trpc.billing.getStatus.queryOptions());
+  const isMember = billingStatus.data?.isMember === true;
+  const maxAllowedQuestions = useFreeCredits
+    ? platformMaxQuestionsForUser(isMember)
+    : BYOK_MAX_QUESTIONS;
+
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
   const hasFreeCredits = myCredit.data?.freeCreditsEnabled === true;
@@ -74,13 +104,14 @@ export function RouteComponent() {
     setError,
   } = useGenerationJobs();
 
-  useEffect(() => { void myCredit.refetch(); }, [activeCount]);
+  useEffect(() => {
+    void myCredit.refetch();
+  }, [activeCount]);
 
   const [activeTabIdx, setActiveTabIdx] = useState(0);
   const prevResultsLengthRef = useRef(0);
-
-  // Auto-scroll to results when they appear
   const resultsRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (completedResults.length > 0 && resultsRef.current) {
       resultsRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -95,36 +126,82 @@ export function RouteComponent() {
       setActiveTabIdx(0);
       return;
     }
-
     if (completedResults.length > prev) {
       setActiveTabIdx(completedResults.length - 1);
       return;
     }
-
     if (activeTabIdx >= completedResults.length) {
       setActiveTabIdx(completedResults.length - 1);
     }
-  }, [completedResults.length]);
+  }, [completedResults.length, activeTabIdx]);
 
   const routeSearch = useSearch({ strict: false }) as Record<string, unknown>;
   const requestedExamType = routeSearch.examType as string;
-  const defaultExamType = EXAM_TYPES.some((exam) => exam.id === requestedExamType && exam.id !== "CPNS")
+  const defaultExamType = EXAM_TYPES.some(
+    (exam) => exam.id === requestedExamType && exam.id !== "CPNS",
+  )
     ? requestedExamType
     : "IELTS";
-  const defaultProfile = getExamProfile(defaultExamType, routeSearch.examProfile as string | undefined)?.id;
-  const defaultSection = getExamSections(defaultExamType, defaultProfile).some((item) => item.id === routeSearch.section) ? routeSearch.section as string : getExamSections(defaultExamType, defaultProfile)[0]?.id ?? "READING";
+  const defaultProfile = getExamProfile(
+    defaultExamType,
+    routeSearch.examProfile as string | undefined,
+  )?.id;
+  const defaultSection = getExamSections(defaultExamType, defaultProfile).some(
+    (item) => item.id === routeSearch.section,
+  )
+    ? (routeSearch.section as string)
+    : getExamSections(defaultExamType, defaultProfile)[0]?.id ?? "READING";
 
   const [examType, setExamType] = useState(defaultExamType);
   const [examProfile, setExamProfile] = useState(defaultProfile);
   const [selectedSections, setSelectedSections] = useState<string[]>([defaultSection]);
-  const [selectedFormats, setSelectedFormats] = useState<string[]>([defaultSectionFormat(defaultSection, defaultExamType, defaultProfile)]);
-  const [difficulty, setDifficulty] = useState(2);
-  const [selectedTopics, setSelectedTopics] = useState<string[]>(["Science & Tech"]);
+  const [customFormatsMode, setCustomFormatsMode] = useState(false);
+  const [formatPanelOpen, setFormatPanelOpen] = useState(false);
+  const [selectedFormats, setSelectedFormats] = useState<string[]>(() =>
+    getDefaultOfficialFormats(defaultExamType, [defaultSection], defaultProfile),
+  );
+  const [difficulty, setDifficulty] = useState(2); // 0-indexed => 3/5 (Intermediate)
+  const [autoTopics, setAutoTopics] = useState(true);
+  const [selectedTopicIds, setSelectedTopicIds] = useState<string[]>([]);
+  const [topicTrimNotice, setTopicTrimNotice] = useState<string | null>(null);
   const [questionCount, setQuestionCount] = useState(5);
-  const [weaknessAlign, setWeaknessAlign] = useState(75);
   const [mode, setMode] = useState<"quick" | "agentic">("quick");
+
   const setStudyActivity = useStudyActivityStore((s) => s.setActivity);
   const clearStudyActivity = useStudyActivityStore((s) => s.clearActivity);
+
+  const availableSections = useMemo(
+    () => getExamSections(examType, examProfile),
+    [examType, examProfile],
+  );
+  const examTopics = useMemo(() => getExamTopics(examType), [examType]);
+  const difficultyBands = useMemo(
+    () => getExamDifficultyBands(examType, examProfile),
+    [examType, examProfile],
+  );
+  const currentDifficultyBand = useMemo(
+    () => getDifficultyBand(examType, difficulty + 1, examProfile),
+    [examType, difficulty, examProfile],
+  );
+  const officialTotalQuestions = useMemo(
+    () => getOfficialTotalQuestionCount(examType, selectedSections, examProfile),
+    [examType, selectedSections, examProfile],
+  );
+  const questionPresets = useMemo(
+    () => getExamQuestionCountPresets(examType, selectedSections, examProfile),
+    [examType, selectedSections, examProfile],
+  );
+
+  // Realistic slider maximum aligned with selected sections & user's max allowance
+  const sliderMax = useMemo(() => {
+    const upperByExam =
+      officialTotalQuestions <= 4
+        ? Math.max(officialTotalQuestions * 3, 6)
+        : officialTotalQuestions <= 15
+          ? Math.max(officialTotalQuestions, 15)
+          : Math.max(officialTotalQuestions, 40);
+    return Math.max(selectedSections.length, Math.min(maxAllowedQuestions, upperByExam));
+  }, [officialTotalQuestions, maxAllowedQuestions, selectedSections.length]);
 
   useEffect(() => {
     const primarySection = selectedSections[0] ?? null;
@@ -143,22 +220,74 @@ export function RouteComponent() {
     };
   }, [clearStudyActivity]);
 
+  // Keep selected formats aligned with current exam/profile/sections.
+  // In auto mode (default), always match all authentic formats for selected sections.
   useEffect(() => {
+    const defaultFormats = getDefaultOfficialFormats(examType, selectedSections, examProfile);
+    if (!customFormatsMode) {
+      setSelectedFormats(defaultFormats);
+      return;
+    }
     setSelectedFormats((prev) => {
-      const valid = prev.filter((f) =>
-        FORMATS.find((fmt) => fmt.id === f)?.allowedExams.includes(examType) && selectedSections.some((section) => supportsSectionFormat(section, f, examType, examProfile)),
+      const valid = prev.filter(
+        (f) =>
+          FORMATS.find((fmt) => fmt.id === f)?.allowedExams.includes(examType) &&
+          selectedSections.some((sec) => supportsSectionFormat(sec, f, examType, examProfile)),
       );
-      for (const section of selectedSections) {
-        if (!valid.some((format) => supportsSectionFormat(section, format, examType, examProfile))) valid.push(defaultSectionFormat(section, examType, examProfile));
+      for (const sec of selectedSections) {
+        if (!valid.some((fmt) => supportsSectionFormat(sec, fmt, examType, examProfile))) {
+          valid.push(defaultSectionFormat(sec, examType, examProfile));
+        }
       }
       return valid;
     });
-    setQuestionCount((count) => Math.max(count, selectedSections.length));
-  }, [examType, examProfile, selectedSections]);
+  }, [examType, examProfile, selectedSections, customFormatsMode]);
+
+  // Keep questionCount inside valid range when exam/sections/max allowance changes
+  useEffect(() => {
+    setQuestionCount((prev) => {
+      if (prev > sliderMax) {
+        return officialTotalQuestions <= sliderMax ? officialTotalQuestions : sliderMax;
+      }
+      if (prev < selectedSections.length) {
+        return selectedSections.length;
+      }
+      // When switching from a tiny subjective paper (e.g. 2 essays) back to a normal objective paper
+      if (officialTotalQuestions >= 16 && prev < 5 && selectedSections.length <= 5) {
+        return Math.min(5, sliderMax);
+      }
+      return prev;
+    });
+  }, [sliderMax, officialTotalQuestions, selectedSections.length]);
+
+  // Keep selected topics <= questionCount and valid for current exam
+  const maxSelectableTopics = Math.min(questionCount, examTopics.length);
+  useEffect(() => {
+    setSelectedTopicIds((prev) => {
+      const valid = prev.filter((id) => examTopics.some((t) => t.id === id));
+      if (valid.length > maxSelectableTopics) {
+        setTopicTrimNotice(
+          isZh
+            ? `题目数量已调整为 ${questionCount} 题，主题已自动保留前 ${maxSelectableTopics} 项。`
+            : `Question count changed to ${questionCount}; kept the first ${maxSelectableTopics} topics.`,
+        );
+        return valid.slice(0, maxSelectableTopics);
+      }
+      return valid;
+    });
+  }, [examTopics, maxSelectableTopics, questionCount, isZh]);
 
   const changeExam = (nextExam: string, nextProfile = getExamProfile(nextExam)?.id) => {
     const allowed = getExamSections(nextExam, nextProfile);
-    setExamType(nextExam); setExamProfile(nextProfile);
+    const switchingExamType = nextExam !== examType;
+    setExamType(nextExam);
+    setExamProfile(nextProfile);
+    setCustomFormatsMode(false);
+    setTopicTrimNotice(null);
+    if (switchingExamType) {
+      setAutoTopics(true);
+      setSelectedTopicIds([]);
+    }
     setSelectedSections((previous) => {
       const valid = previous.filter((id) => allowed.some((item) => item.id === id));
       return valid.length ? valid : [allowed[0]?.id ?? "READING"];
@@ -194,31 +323,116 @@ export function RouteComponent() {
     });
   };
 
-  const toggleFormat = (id: string) => {
-    setSelectedFormats((prev) =>
-      prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id],
-    );
+  const focusSingleSection = (id: string) => {
+    setSelectedSections([id]);
+    const spec = availableSections.find((s) => s.id === id);
+    if (spec && spec.officialQuestionCount <= 4) {
+      setQuestionCount(Math.min(spec.officialQuestionCount, maxAllowedQuestions));
+    }
   };
 
-  const toggleTopic = (topic: string) => {
-    setSelectedTopics((prev) =>
-      prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic],
-    );
+  const toggleFormatForSection = (sectionId: string, formatId: string) => {
+    setCustomFormatsMode(true);
+    setSelectedFormats((prev) => {
+      const sectionFormats = prev.filter((f) =>
+        supportsSectionFormat(sectionId, f, examType, examProfile),
+      );
+      if (prev.includes(formatId)) {
+        // Ensure every selected section always keeps at least 1 format
+        if (sectionFormats.length <= 1) return prev;
+        return prev.filter((f) => f !== formatId);
+      }
+      return [...prev, formatId];
+    });
+  };
+
+  const selectOnlyFormatForSection = (sectionId: string, formatId: string) => {
+    setCustomFormatsMode(true);
+    setSelectedFormats((prev) => {
+      const others = prev.filter((f) => !supportsSectionFormat(sectionId, f, examType, examProfile));
+      return others.includes(formatId) ? others : [...others, formatId];
+    });
+  };
+
+  const resetSectionFormats = (sectionId: string) => {
+    const officialForSection = getExamFormats(examType, sectionId, examProfile);
+    setSelectedFormats((prev) => {
+      const next = [...prev];
+      for (const fmt of officialForSection) {
+        if (!next.includes(fmt)) next.push(fmt);
+      }
+      return next;
+    });
+  };
+
+  const toggleTopic = (topicId: string) => {
+    setTopicTrimNotice(null);
+    if (autoTopics) {
+      setAutoTopics(false);
+      setSelectedTopicIds([topicId]);
+      return;
+    }
+    setSelectedTopicIds((prev) => {
+      if (prev.includes(topicId)) {
+        const next = prev.filter((t) => t !== topicId);
+        if (next.length === 0) {
+          setAutoTopics(true);
+        }
+        return next;
+      }
+      if (prev.length >= maxSelectableTopics) return prev;
+      return [...prev, topicId];
+    });
   };
 
   const requiredAllowance = generationTokenBudget({ mode, questionCount });
-  const platformIssue = myCredit.isError ? aiText.loadError
-    : !myCredit.data ? null
-    : !hasFreeCredits ? aiText.unavailable
-    : !myCredit.data.platformAiReady ? aiText.notConfigured
-    : questionCount > PLATFORM_MAX_QUESTIONS ? aiText.tooMany
-    : tokenBalance < requiredAllowance ? aiText.insufficient : null;
+  const platformTooManyMsg = isMember ? aiText.tooManyMember : aiText.tooMany;
+  const platformIssue = myCredit.isError
+    ? aiText.loadError
+    : !myCredit.data
+      ? null
+      : !hasFreeCredits
+        ? aiText.unavailable
+        : !myCredit.data.platformAiReady
+          ? aiText.notConfigured
+          : questionCount > maxAllowedQuestions
+            ? platformTooManyMsg
+            : tokenBalance < requiredAllowance
+              ? aiText.insufficient
+              : null;
+
   const canUseAi = useFreeCredits
     ? !myCredit.isPending && !platformIssue && (myCredit.data?.reservedAllowance ?? 0) === 0
     : !!selectedConfig;
 
+  const resolvedPromptTopics = useMemo(() => {
+    if (autoTopics || selectedTopicIds.length === 0) {
+      return examTopics.slice(0, Math.max(1, maxSelectableTopics)).map((t) => t.promptTopic);
+    }
+    return selectedTopicIds
+      .slice(0, maxSelectableTopics)
+      .map((id) => examTopics.find((t) => t.id === id)?.promptTopic)
+      .filter((t): t is string => Boolean(t));
+  }, [autoTopics, selectedTopicIds, examTopics, maxSelectableTopics]);
+
+  const topicSummaryText = useMemo(() => {
+    if (autoTopics || selectedTopicIds.length === 0) {
+      return isZh ? "不限（AI 按考纲搭配）" : "Auto (Exam syllabus mix)";
+    }
+    const labels = selectedTopicIds
+      .map((id) => {
+        const item = examTopics.find((t) => t.id === id);
+        return item ? (isZh ? item.labelZh : item.labelEn) : null;
+      })
+      .filter((x): x is string => Boolean(x));
+    return labels.join("、");
+  }, [autoTopics, selectedTopicIds, examTopics, isZh]);
+
   const handleGenerate = () => {
-    if (useFreeCredits && !canUseAi) { setError(platformIssue ?? aiText.loading); return; }
+    if (useFreeCredits && !canUseAi) {
+      setError(platformIssue ?? aiText.loading);
+      return;
+    }
     if (!useFreeCredits && (!hasConfigs || !selectedConfig)) {
       setError(aiText.missingKey);
       return;
@@ -231,8 +445,12 @@ export function RouteComponent() {
       setError(ui("Pilih minimal 1 format soal."));
       return;
     }
-
-    if (questionCount < selectedSections.length || selectedSections.some((section) => !selectedFormats.some((format) => supportsSectionFormat(section, format, examType, examProfile)))) {
+    if (
+      questionCount < selectedSections.length ||
+      selectedSections.some(
+        (sec) => !selectedFormats.some((fmt) => supportsSectionFormat(sec, fmt, examType, examProfile)),
+      )
+    ) {
       setError(ui("请为每个科目选择对应题型，并保证题量不少于科目数。"));
       return;
     }
@@ -246,14 +464,15 @@ export function RouteComponent() {
           maxTokens: selectedConfig!.maxTokens ?? 16384,
         };
 
-    const eventName = mode === "agentic" ? AnalyticsEvent.AI_GENERATE_AGENTIC : AnalyticsEvent.AI_GENERATE_QUICK;
+    const eventName =
+      mode === "agentic" ? AnalyticsEvent.AI_GENERATE_AGENTIC : AnalyticsEvent.AI_GENERATE_QUICK;
     trackUmamiEvent(eventName, {
       exam_type: examType,
       mode,
       sections: selectedSections,
       formats: selectedFormats,
       question_count: questionCount,
-      topics: selectedTopics,
+      topics: resolvedPromptTopics,
       difficulty: difficulty + 1,
       use_free_credits: useFreeCredits,
     });
@@ -266,20 +485,33 @@ export function RouteComponent() {
       selectedSections,
       formats: selectedFormats,
       difficulty: difficulty + 1,
-      topics: selectedTopics,
+      topics: resolvedPromptTopics,
       questionCount,
       mode,
       apiKeyConfig,
     } as GenerateMutateInput);
   };
 
-  const sectionSplits = (() => {
+  const sectionSplits = useMemo(() => {
     if (selectedSections.length <= 1) return null;
-    const base = Math.floor(questionCount / selectedSections.length);
-    const rem = questionCount % selectedSections.length;
-    return selectedSections.map((s, i) => ({ section: s, count: base + (i < rem ? 1 : 0) }));
-  })();
+    return computeExamSectionSplit(selectedSections, questionCount, examType, examProfile);
+  }, [selectedSections, questionCount, examType, examProfile]);
 
+  const customizableSections = useMemo(() => {
+    return selectedSections.map((secId) => {
+      const spec = availableSections.find((s) => s.id === secId);
+      const sectionFormats = getExamFormats(examType, secId, examProfile);
+      return {
+        sectionId: secId,
+        sectionName: sectionLabel(secId, ui, { examType, examProfile }),
+        formats: sectionFormats,
+        isSingleFixed: sectionFormats.length <= 1,
+        content: spec?.content ?? "",
+      };
+    });
+  }, [selectedSections, availableSections, examType, examProfile, ui]);
+
+  const hasAnyMultiFormatSection = customizableSections.some((s) => !s.isSingleFixed);
   const activeResult = completedResults[activeTabIdx] ?? null;
 
   return (
@@ -287,23 +519,27 @@ export function RouteComponent() {
       {/* Header */}
       <section className="flex flex-col gap-2 relative mb-10">
         <div className="absolute -left-8 -top-8 w-64 h-64 ai-glow pointer-events-none opacity-50" />
-        <h1 className="text-4xl md:text-5xl font-headline font-extrabold text-[var(--clay-black)] tracking-tight">{ui("AI Exam Generator")}</h1>
-        <p className="text-lg text-[var(--warm-charcoal)] max-w-2xl leading-relaxed">{ui("Generate soal latihan dengan AI. Pilih exam, section, format, dan topik — sisanya AI yang kerjakan.")}</p>
+        <h1 className="text-4xl md:text-5xl font-headline font-extrabold text-[var(--clay-black)] tracking-tight">
+          {ui("AI Exam Generator")}
+        </h1>
+        <p className="text-lg text-[var(--warm-charcoal)] max-w-2xl leading-relaxed">
+          {isZh
+            ? "按真实考试大纲智能组卷：选好考试、科目、题量与目标分数段即可直接开练，支持单科专项狂刷与全科模考。"
+            : ui("Generate soal latihan dengan AI. Pilih exam, section, format, dan topik — sisanya AI yang kerjakan.")}
+        </p>
         <div className="mt-4 flex flex-wrap gap-3 text-sm text-[var(--warm-charcoal)]">
           <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--matcha-300)]/30 text-[var(--matcha-800)] font-medium">
             <MaterialIcon name="looks_one" className="text-sm" />
-            {ui("Pilih exam & section")}
+            {isZh ? "选考试与科目" : ui("Pilih exam & section")}
           </span>
           <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--slushie-500)]/20 text-[var(--slushie-800)] font-medium">
             <MaterialIcon name="looks_two" className="text-sm" />
-            {ui("Atur jumlah & format")}
+            {isZh ? "选真实题量与分数段" : ui("Atur jumlah & format")}
           </span>
           <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--lemon-400)]/30 text-[var(--lemon-800)] font-medium">
             <MaterialIcon name="looks_3" className="text-sm" />
-            {ui("Generate & simpan")}
+            {isZh ? "一键出题开练" : ui("Generate & simpan")}
           </span>
-          <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--clay-black)]/10 text-[var(--clay-black)] font-medium">
-            <MaterialIcon name="looks_4" className="text-sm" />{ui("Buat paket dari Bank Soal")}</span>
         </div>
       </section>
 
@@ -316,11 +552,16 @@ export function RouteComponent() {
               <strong className="text-[var(--matcha-700)]">
                 {billingStatus.data.aiRemaining} / {billingStatus.data.aiLimit} 次
               </strong>
+              {" · "}
+              单次最高{" "}
+              <strong className="text-[var(--matcha-700)]">
+                {platformMaxQuestionsForUser(isMember)} 题
+              </strong>
               （包含 AI 生成题目与作文/口语批改，每日 0 点重置）
             </span>
           </div>
           <Link to="/pricing" className="text-xs font-bold text-[var(--matcha-700)] hover:underline">
-            {billingStatus.data.isMember ? "查看会员权益 →" : "升级会员提升次数 →"}
+            {isMember ? "查看会员权益 →" : "升级会员解锁单次 40 题完整真题 →"}
           </Link>
         </div>
       )}
@@ -336,19 +577,23 @@ export function RouteComponent() {
         requiredAllowance={requiredAllowance}
         issue={platformIssue}
         isLoading={myCredit.isPending}
-        onRetry={() => { void myCredit.refetch(); }}
+        onRetry={() => {
+          void myCredit.refetch();
+        }}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Configuration Panel */}
-        <div className="lg:col-span-8 flex flex-col gap-10">
-
-          {/* Exam Type */}
+        <div className="lg:col-span-8 flex flex-col gap-9">
+          {/* 1. Exam Type */}
           <div data-tour="generate-exam-type" className="flex flex-col gap-4">
-            <label className="font-headline text-xl font-bold text-[var(--clay-black)]">{ui("Jenis Ujian")}</label>
+            <label className="font-headline text-xl font-bold text-[var(--clay-black)]">
+              {ui("Jenis Ujian")}
+            </label>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {EXAM_TYPES.filter((t) => t.id !== "CPNS").map((t) => (
                 <button
+                  type="button"
                   key={t.id}
                   onClick={() => changeExam(t.id)}
                   className={`flex items-center gap-3 py-4 px-4 rounded-[var(--radius-lg)] border-2 transition-all text-sm font-semibold clay-hover min-h-[56px] ${
@@ -364,102 +609,245 @@ export function RouteComponent() {
             </div>
           </div>
 
-          <ExamScope examType={examType} profile={examProfile} onProfileChange={(profile) => changeExam(examType, profile)} sections={selectedSections} />
+          <ExamScope
+            examType={examType}
+            profile={examProfile}
+            onProfileChange={(profile) => changeExam(examType, profile)}
+            sections={selectedSections}
+          />
 
-          {/* Section Selection — Multi-select */}
+          {/* 2. Section Selection — supports single-section deep drill & multi-section mock */}
           <div data-tour="generate-section" className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <label className="font-headline text-xl font-bold text-[var(--clay-black)]">{ui("Section")}</label>
-              <span className="text-xs text-[var(--warm-charcoal)]">
-                {selectedSections.length} {ui("dipilih")}
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <label className="font-headline text-xl font-bold text-[var(--clay-black)]">
+                  {ui("Section")}
+                </label>
+                <span className="text-xs text-[var(--warm-charcoal)]">
+                  {isZh ? "支持单科专练或多科组卷" : "Single-skill drill or multi-section"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                {availableSections.length > 1 && selectedSections.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => focusSingleSection(selectedSections[0]!)}
+                    className="text-[var(--matcha-800)] hover:underline font-medium"
+                  >
+                    {isZh ? "切回单科专练" : "Single section only"}
+                  </button>
+                )}
+                {availableSections.length > 1 && selectedSections.length < availableSections.length && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSections(availableSections.map((s) => s.id))}
+                    className="text-[var(--warm-charcoal)] hover:text-[var(--clay-black)] hover:underline"
+                  >
+                    {isZh ? "全选科目" : "Select all"}
+                  </button>
+                )}
+                <span className="text-[var(--warm-charcoal)]">
+                  {selectedSections.length} {ui("dipilih")}
+                </span>
+              </div>
             </div>
+
             <div className="flex flex-wrap gap-3">
-              {getExamSections(examType, examProfile).map((s) => {
+              {availableSections.map((s) => {
                 const isSelected = selectedSections.includes(s.id);
                 return (
                   <button
+                    type="button"
                     key={s.id}
                     onClick={() => toggleSection(s.id)}
-                    className={`flex items-center gap-2.5 px-5 py-3 rounded-[var(--radius-lg)] border-2 transition-all text-sm font-semibold clay-hover min-h-[52px] ${
+                    className={`flex items-center gap-2.5 px-5 py-3 rounded-[var(--radius-lg)] border-2 transition-all text-sm font-semibold clay-hover min-h-[56px] ${
                       isSelected
                         ? "bg-[var(--clay-black)] text-[var(--pure-white)] clay-shadow border-[var(--clay-black)]"
                         : "bg-[var(--pure-white)] text-[var(--warm-charcoal)] hover:bg-[var(--oat-light)] border-[var(--oat-border)]"
                     }`}
                   >
                     <MaterialIcon
-                      name={isSelected ? "check_circle" : SECTIONS.find((item) => item.id === s.id)?.icon ?? "menu_book"}
+                      name={
+                        isSelected
+                          ? "check_circle"
+                          : SECTIONS.find((item) => item.id === s.id)?.icon ?? "menu_book"
+                      }
                       className={`text-base shrink-0 ${isSelected ? "text-[var(--matcha-400)]" : ""}`}
                     />
-                    {ui(s.name)}
+                    <span className="flex flex-col items-start text-left">
+                      <span>{ui(s.name)}</span>
+                      <span
+                        className={`text-[11px] font-normal ${
+                          isSelected ? "text-[var(--pure-white)]/70" : "text-[var(--warm-charcoal)]/70"
+                        }`}
+                      >
+                        {isZh
+                          ? `真题 ${s.officialQuestionCount} 题`
+                          : `Official ${s.officialQuestionCount}Q`}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
             </div>
-            {selectedSections.length > 1 && (
+
+            {selectedSections.length === 1 ? (
+              <p className="text-xs text-[var(--matcha-800)] bg-[var(--matcha-300)]/25 px-3 py-2 rounded-[var(--radius-md)]">
+                <MaterialIcon name="target" className="text-xs mr-1 inline" />
+                {isZh
+                  ? `当前为单科专项模式：本次生成的 ${questionCount} 道题将 100% 全部为「${sectionLabel(selectedSections[0]!, ui, { examType, examProfile })}」。`
+                  : `Single-section drill: all ${questionCount} questions will focus on ${sectionLabel(selectedSections[0]!, ui, { examType, examProfile })}.`}
+              </p>
+            ) : (
               <p className="text-xs text-[var(--matcha-800)] bg-[var(--matcha-300)]/30 px-3 py-2 rounded-[var(--radius-md)]">
                 <MaterialIcon name="tips_and_updates" className="text-xs mr-1 inline" />
-                {locale === "zh-CN" ? `已选择 ${selectedSections.length} 个科目，题目会分配到每个所选科目。` : locale === "en-US" ? `${selectedSections.length} sections selected. Questions are distributed across every selected section.` : `${selectedSections.length} section dipilih. Soal dibagi ke setiap section.`}
+                {isZh
+                  ? `已选择 ${selectedSections.length} 个科目，将按真实考试各科题量比例智能分配（而非机械均分）。`
+                  : `${selectedSections.length} sections selected. Questions are distributed proportionally by official exam weight.`}
               </p>
             )}
           </div>
 
-          {/* Question Count */}
+          {/* 3. Question Count — Official Exam Presets */}
           <div data-tour="generate-count" className="flex flex-col gap-4">
-            <label className="font-headline text-xl font-bold text-[var(--clay-black)]">{ui("Jumlah Soal")}<span className="ml-2 text-sm font-normal text-[var(--warm-charcoal)]">{questionCount} {ui("soal")}</span>
-            </label>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {QUESTION_COUNT_PRESETS.map((p) => {
-                const isDisabled = false;
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <label className="font-headline text-xl font-bold text-[var(--clay-black)]">
+                {ui("Jumlah Soal")}
+                <span className="ml-2 text-sm font-normal text-[var(--warm-charcoal)]">
+                  {questionCount} {ui("soal")}
+                </span>
+              </label>
+              <span className="text-xs text-[var(--warm-charcoal)]">
+                {isZh
+                  ? `所选科目官方完整真题：共 ${officialTotalQuestions} 题`
+                  : `Official paper total: ${officialTotalQuestions} questions`}
+              </span>
+            </div>
+
+            <div
+              className={`grid gap-3 ${
+                questionPresets.length <= 3
+                  ? "grid-cols-2 md:grid-cols-3"
+                  : questionPresets.length === 5
+                    ? "grid-cols-2 md:grid-cols-5"
+                    : "grid-cols-2 md:grid-cols-4"
+              }`}
+            >
+              {questionPresets.map((p) => {
+                const exceedsLimit = p.value > maxAllowedQuestions;
+                const needsMember =
+                  exceedsLimit && useFreeCredits && p.value <= PLATFORM_MEMBER_MAX_QUESTIONS;
+                const isActive = questionCount === p.value && !exceedsLimit;
                 return (
-                <button
-                  key={p.value}
-                  onClick={() => setQuestionCount(p.value)}
-                  disabled={isDisabled}
-                  className={`py-4 px-2 rounded-[var(--radius-lg)] text-sm font-semibold transition-all clay-hover flex flex-col items-center gap-1 min-h-[72px] ${
-                    isDisabled
-                      ? "bg-[var(--oat-light)] text-[var(--warm-silver)] cursor-not-allowed opacity-50 border-2 border-[var(--oat-border)]"
-                      : questionCount === p.value
-                        ? "bg-[var(--clay-black)] text-[var(--pure-white)] clay-shadow"
-                        : "bg-[var(--pure-white)] text-[var(--warm-charcoal)] hover:bg-[var(--oat-light)] border-2 border-[var(--oat-border)]"
-                  }`}
-                >
-                  <span>{p.value} {ui("soal")}</span>
-                  <span className={`text-xs ${questionCount === p.value ? "text-[var(--pure-white)]/70" : "text-[var(--warm-charcoal)]/70"}`}>{ui(p.desc)}</span>
-                </button>
-              );
+                  <button
+                    type="button"
+                    key={p.value}
+                    onClick={() => {
+                      if (!exceedsLimit) setQuestionCount(p.value);
+                    }}
+                    disabled={exceedsLimit}
+                    title={
+                      needsMember
+                        ? "普通用户平台 AI 单次最多 20 题，升级会员可一次生成最高 40 题"
+                        : exceedsLimit
+                          ? `超出当前单次上限（${maxAllowedQuestions} 题），可切换个人 API Key 或分次练习`
+                          : undefined
+                    }
+                    className={`py-3.5 px-2.5 rounded-[var(--radius-lg)] text-sm font-semibold transition-all flex flex-col items-center justify-center gap-1 min-h-[80px] relative ${
+                      exceedsLimit
+                        ? "bg-[var(--oat-light)]/70 text-[var(--warm-charcoal)]/60 cursor-not-allowed border-2 border-dashed border-[var(--oat-border)]"
+                        : isActive
+                          ? "bg-[var(--clay-black)] text-[var(--pure-white)] clay-shadow clay-hover border-2 border-[var(--clay-black)]"
+                          : "bg-[var(--pure-white)] text-[var(--warm-charcoal)] hover:bg-[var(--oat-light)] clay-hover border-2 border-[var(--oat-border)]"
+                    }`}
+                  >
+                    <span className="font-bold">
+                      {p.value} {ui("soal")}
+                    </span>
+                    <span
+                      className={`text-xs text-center leading-snug ${
+                        isActive ? "text-[var(--pure-white)]/80" : "text-[var(--warm-charcoal)]/75"
+                      }`}
+                    >
+                      {isZh ? p.descZh : p.descEn}
+                    </span>
+                    {exceedsLimit && (
+                      <span className="mt-0.5 text-[10px] px-2 py-0.5 rounded-full bg-[var(--lemon-400)]/40 text-[var(--clay-black)] font-medium">
+                        {needsMember
+                          ? isZh
+                            ? "会员解锁"
+                            : "Member"
+                          : isZh
+                            ? "需自备 Key"
+                            : "Own API Key"}
+                      </span>
+                    )}
+                  </button>
+                );
               })}
             </div>
+
+            {useFreeCredits &&
+              questionPresets.some((p) => p.value > maxAllowedQuestions) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--warm-charcoal)] bg-[var(--oat-light)]/60 px-3.5 py-2.5 rounded-[var(--radius-md)]">
+                  <span>
+                    {!isMember
+                      ? "提示：普通用户平台 AI 单次最多 20 题；开通会员可一键生成最高 40 题（覆盖雅思/托福单科完整真题），超过 40 题的大卷可使用个人 API Key 或分次练习。"
+                      : "提示：会员平台 AI 单次最多 40 题；超过 40 题的超长全卷（如 50~100 题）可展开上方「高级选项」使用个人 API Key，或分科目逐科模考。"}
+                  </span>
+                  {!isMember && (
+                    <Link
+                      to="/pricing"
+                      className="font-bold text-[var(--matcha-800)] hover:underline whitespace-nowrap"
+                    >
+                      升级会员 →
+                    </Link>
+                  )}
+                </div>
+              )}
+
             <div className="flex items-center gap-3 mt-1">
-              <span className="text-xs font-medium text-[var(--warm-charcoal)] whitespace-nowrap">{ui("Custom:")}</span>
+              <span className="text-xs font-medium text-[var(--warm-charcoal)] whitespace-nowrap">
+                {ui("Custom:")}
+              </span>
               <input
                 type="range"
+                aria-label={isZh ? "自定义题目数量" : "Custom question count"}
                 min={selectedSections.length}
-                max={40}
-                value={questionCount}
+                max={sliderMax}
+                value={Math.min(Math.max(questionCount, selectedSections.length), sliderMax)}
                 onChange={(e) => setQuestionCount(Number(e.target.value))}
                 className="w-full h-2 bg-[var(--warm-silver)] rounded-full appearance-none cursor-pointer accent-[var(--clay-black)]"
               />
-              <span className="text-xs font-bold text-[var(--clay-black)] w-6 text-right">{questionCount}</span>
+              <span className="text-xs font-bold text-[var(--clay-black)] w-10 text-right">
+                {questionCount} {isZh ? "题" : ""}
+              </span>
             </div>
 
-            {/* Auto Multi-Section Preview */}
+            {/* Weighted Multi-Section Preview */}
             {sectionSplits && (
-              <div className="mt-2 p-4 rounded-[var(--radius-lg)] bg-[var(--matcha-300)]/30 border border-[var(--matcha-400)]">
+              <div className="mt-1 p-4 rounded-[var(--radius-lg)] bg-[var(--matcha-300)]/30 border border-[var(--matcha-400)]">
                 <div className="flex items-center gap-2 mb-2 text-[var(--matcha-800)] font-semibold text-sm">
-                  <MaterialIcon name="auto_awesome" className="text-xs" />{ui("Auto Multi-Section")}</div>
-                <p className="text-[var(--matcha-800)]/80 text-xs mb-3">
-                  {locale === "zh-CN" ? `${questionCount} 道题将分配到 ${sectionSplits.length} 个科目：` : locale === "en-US" ? `${questionCount} questions will be split across ${sectionSplits.length} sections:` : `Mode Agentic dengan ${questionCount} soal akan dibagi ke ${sectionSplits.length} section:`}
+                  <MaterialIcon name="auto_awesome" className="text-xs" />
+                  {isZh ? "按真题比例智能分配" : ui("Auto Multi-Section")}
+                </div>
+                <p className="text-[var(--matcha-800)]/85 text-xs mb-3">
+                  {isZh
+                    ? `本次共 ${questionCount} 题，将按各科真实考试题量权重分配到 ${sectionSplits.length} 个科目（写作/口语不会超出真题任务数）：`
+                    : `${questionCount} questions distributed proportionally across ${sectionSplits.length} sections:`}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {sectionSplits.map((s) => {
-                    const sec = getExamSections(examType, examProfile).find((sec) => sec.id === s.section);
+                    const sec = availableSections.find((item) => item.id === s.section);
                     return (
                       <span
                         key={s.section}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--pure-white)] text-[var(--matcha-800)] text-xs font-medium border border-[var(--matcha-400)]"
                       >
-                        <MaterialIcon name={SECTIONS.find((item) => item.id === s.section)?.icon ?? "menu_book"} className="text-[10px]" />
+                        <MaterialIcon
+                          name={SECTIONS.find((item) => item.id === s.section)?.icon ?? "menu_book"}
+                          className="text-[10px]"
+                        />
                         {ui(sec?.name ?? s.section)}: {s.count} {ui("soal")}
                       </span>
                     );
@@ -469,107 +857,286 @@ export function RouteComponent() {
             )}
           </div>
 
-          {/* Difficulty */}
+          {/* 4. Difficulty — Official Exam Score / Level Bands */}
           <div data-tour="generate-difficulty" className="flex flex-col gap-4">
-            <label className="font-headline text-xl font-bold text-[var(--clay-black)]">{ui("Tingkat Kesulitan")}</label>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {DIFFICULTIES.map((d, i) => (
-                <button
-                  key={d}
-                  onClick={() => setDifficulty(i)}
-                  className={`py-4 px-2 rounded-[var(--radius-lg)] text-sm font-semibold transition-all clay-hover min-h-[56px] flex flex-col items-center ${
-                    difficulty === i
-                      ? "bg-[var(--clay-black)] text-[var(--pure-white)] clay-shadow"
-                      : "bg-[var(--pure-white)] text-[var(--warm-charcoal)] hover:bg-[var(--oat-light)] border-2 border-[var(--oat-border)]"
-                  }`}
-                >
-                  <span>{ui(d)}</span>
-                  <span className={`text-[10px] mt-0.5 ${difficulty === i ? "text-white/60" : "text-[var(--warm-silver)]"}`}>{i + 1} / 5</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <p className="text-xs text-muted-foreground">{ui("用于调整所选级别内的练习难度，不是官方考试分数。")}</p>
-
-          {/* Format Selection */}
-          <div data-tour="generate-format" className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <label className="font-headline text-xl font-bold text-[var(--clay-black)]">{ui("Format Soal")}</label>
-              <span className="text-xs text-[var(--warm-charcoal)]">
-                {selectedFormats.length} {ui("dipilih")}
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <label className="font-headline text-xl font-bold text-[var(--clay-black)]">
+                {ui("Tingkat Kesulitan")}
+              </label>
+              <span className="text-xs font-medium text-[var(--matcha-800)]">
+                {isZh
+                  ? `当前目标：${currentDifficultyBand.tierZh} · ${currentDifficultyBand.rangeZh}`
+                  : `Target: ${currentDifficultyBand.tierEn} · ${currentDifficultyBand.rangeEn}`}
               </span>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {FORMATS.filter((f) => f.allowedExams.includes(examType) && selectedSections.some((section) => supportsSectionFormat(section, f.id, examType, examProfile))).map((f) => (
-                <button
-                  key={f.id}
-                  onClick={() => toggleFormat(f.id)}
-                  className={`px-4 py-2.5 rounded-full text-sm font-medium flex items-center gap-2 cursor-pointer transition-all clay-hover min-h-[40px] ${
-                    selectedFormats.includes(f.id)
-                      ? "bg-[var(--matcha-300)] text-[var(--matcha-800)]"
-                      : "bg-[var(--oat-light)] text-[var(--warm-charcoal)] hover:bg-[var(--matcha-300)] hover:text-[var(--matcha-800)]"
-                  }`}
-                >
-                  {formatLabel(f.id, ui, { examType, examProfile, section: selectedSections.length === 1 ? selectedSections[0] : undefined })}
-                  {selectedFormats.includes(f.id) && (
-                    <MaterialIcon name="close" className="text-sm" />
-                  )}
-                </button>
-              ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {difficultyBands.map((band, i) => {
+                const isSelected = difficulty === i;
+                return (
+                  <button
+                    type="button"
+                    key={band.level}
+                    onClick={() => setDifficulty(i)}
+                    className={`py-3.5 px-3.5 rounded-[var(--radius-lg)] text-sm font-semibold transition-all clay-hover min-h-[78px] flex flex-col items-center justify-center text-center gap-1 ${
+                      isSelected
+                        ? "bg-[var(--clay-black)] text-[var(--pure-white)] clay-shadow border-2 border-[var(--clay-black)]"
+                        : "bg-[var(--pure-white)] text-[var(--warm-charcoal)] hover:bg-[var(--oat-light)] border-2 border-[var(--oat-border)]"
+                    }`}
+                  >
+                    <span className="font-bold">{isZh ? band.tierZh : band.tierEn}</span>
+                    <span
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                        isSelected
+                          ? "bg-[var(--matcha-400)]/25 text-[var(--matcha-300)]"
+                          : "bg-[var(--matcha-300)]/30 text-[var(--matcha-800)]"
+                      }`}
+                    >
+                      {isZh ? band.rangeZh : band.rangeEn}
+                    </span>
+                    {isZh && (
+                      <span
+                        className={`text-[11px] font-normal leading-tight ${
+                          isSelected ? "text-[var(--pure-white)]/70" : "text-[var(--warm-charcoal)]/70"
+                        }`}
+                      >
+                        {band.descZh}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
+            <p className="text-xs text-muted-foreground">
+              {isZh
+                ? "分数区间用于对齐对应目标分段的词汇、句法与考点难度（例如雅思官方满分为 9.0 分），供练习参考。"
+                : "Score/level bands calibrate vocabulary, syntax, and reasoning difficulty to your target score."}
+            </p>
           </div>
 
-          {/* Topic Focus */}
+          {/* 5. Exam-Authentic Topics — Strictly <= questionCount */}
           <div data-tour="generate-topic" className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <label className="font-headline text-xl font-bold text-[var(--clay-black)]">{ui("Topik")}</label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="font-headline text-xl font-bold text-[var(--clay-black)]">
+                {isZh ? "考纲主题" : ui("Topik")}
+              </label>
               <span className="text-xs text-[var(--warm-charcoal)]">
-                {selectedTopics.length} {ui("dipilih")}
+                {autoTopics
+                  ? isZh
+                    ? "当前：不限主题（AI 自动搭配）"
+                    : "Auto syllabus mix"
+                  : isZh
+                    ? `已选 ${selectedTopicIds.length} / ${maxSelectableTopics}（最多不超过题目数）`
+                    : `${selectedTopicIds.length} / ${maxSelectableTopics} selected (max = question count)`}
               </span>
             </div>
+
             <div className="flex flex-wrap gap-2">
-              {selectedTopics.map((topic) => (
-                <span
-                  key={topic}
-                  onClick={() => toggleTopic(topic)}
-                  className="px-4 py-2 rounded-full bg-[var(--matcha-300)] text-[var(--matcha-800)] font-medium flex items-center gap-2 cursor-pointer transition-all hover:brightness-95 clay-hover min-h-[40px]"
-                >
-                  {ui(topic)} <MaterialIcon name="close" className="text-sm" />
-                </span>
-              ))}
-              {TOPICS.filter((t) => !selectedTopics.includes(t)).map((topic) => (
-                <button
-                  key={topic}
-                  onClick={() => toggleTopic(topic)}
-                  className="px-4 py-2 rounded-full bg-[var(--oat-light)] text-[var(--warm-charcoal)] font-medium hover:bg-[var(--matcha-300)] hover:text-[var(--matcha-800)] transition-all clay-hover min-h-[40px]"
-                >
-                  {topic}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoTopics(true);
+                  setSelectedTopicIds([]);
+                  setTopicTrimNotice(null);
+                }}
+                className={`px-4 py-2 rounded-full text-sm font-medium flex items-center gap-1.5 transition-all clay-hover min-h-[40px] ${
+                  autoTopics
+                    ? "bg-[var(--clay-black)] text-[var(--pure-white)] clay-shadow"
+                    : "bg-[var(--pure-white)] text-[var(--warm-charcoal)] border border-[var(--oat-border)] hover:bg-[var(--oat-light)]"
+                }`}
+              >
+                <MaterialIcon name="auto_awesome" className="text-sm" />
+                {isZh ? "不限主题（AI 智能搭配）" : "Any topic (AI mix)"}
+              </button>
+
+              {examTopics.map((topic) => {
+                const isSelected = !autoTopics && selectedTopicIds.includes(topic.id);
+                const isLockedByLimit =
+                  !autoTopics && !isSelected && selectedTopicIds.length >= maxSelectableTopics;
+                return (
+                  <button
+                    type="button"
+                    key={topic.id}
+                    onClick={() => toggleTopic(topic.id)}
+                    disabled={isLockedByLimit}
+                    title={
+                      isLockedByLimit
+                        ? `当前共 ${questionCount} 道题，最多选择 ${maxSelectableTopics} 个主题`
+                        : undefined
+                    }
+                    className={`px-4 py-2 rounded-full text-sm font-medium flex items-center gap-1.5 transition-all min-h-[40px] ${
+                      isSelected
+                        ? "bg-[var(--matcha-300)] text-[var(--matcha-800)] clay-hover"
+                        : isLockedByLimit
+                          ? "bg-[var(--oat-light)]/60 text-[var(--warm-silver)] cursor-not-allowed opacity-60"
+                          : "bg-[var(--oat-light)] text-[var(--warm-charcoal)] hover:bg-[var(--matcha-300)] hover:text-[var(--matcha-800)] clay-hover"
+                    }`}
+                  >
+                    <span>{isZh ? topic.labelZh : topic.labelEn}</span>
+                    {isSelected && <MaterialIcon name="close" className="text-sm" />}
+                  </button>
+                );
+              })}
             </div>
+
+            {topicTrimNotice && (
+              <p className="text-xs text-[var(--matcha-800)] bg-[var(--matcha-300)]/20 px-3 py-2 rounded-[var(--radius-md)]">
+                {topicTrimNotice}
+              </p>
+            )}
           </div>
 
-          {/* Weakness Alignment */}
-          <div data-tour="generate-weakness" className="flex flex-col gap-4">
-            <div className="flex justify-between items-end">
-              <label className="font-headline text-xl font-bold text-[var(--clay-black)]">{ui("Fokus Latihan")}</label>
-              <span className="text-sm font-medium text-[var(--matcha-800)] bg-[var(--matcha-300)] px-3 py-1 rounded-full">{ui("Intelligent Focus")}</span>
-            </div>
-            <div className="relative py-4">
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={weaknessAlign}
-                onChange={(e) => setWeaknessAlign(Number(e.target.value))}
-                className="w-full h-2 bg-[var(--warm-silver)] rounded-full appearance-none cursor-pointer accent-[var(--clay-black)]"
-              />
-              <div className="flex justify-between mt-4 text-xs font-label uppercase tracking-widest text-[var(--warm-charcoal)]">
-                <span>{ui("Soal Seimbang")}</span>
-                <span>{ui("Fokus Kelemahan")}</span>
+          {/* 6. Advanced Optional Format Customization — Collapsed by default */}
+          <div
+            data-tour="generate-format"
+            className="rounded-[var(--radius-xl)] border-2 border-[var(--oat-border)] bg-[var(--pure-white)] overflow-hidden"
+          >
+            <button
+              type="button"
+              onClick={() => setFormatPanelOpen((v) => !v)}
+              aria-expanded={formatPanelOpen}
+              className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-[var(--oat-light)]/50 transition-colors"
+            >
+              <div className="flex flex-col gap-1">
+                <span className="font-headline text-base font-bold text-[var(--clay-black)] flex items-center gap-2">
+                  <MaterialIcon name="tune" className="text-base text-[var(--matcha-600)]" />
+                  {isZh ? "高级自定义：题型微调（可选）" : "Advanced: Customize Question Formats"}
+                </span>
+                <span className="text-xs text-[var(--warm-charcoal)]">
+                  {customFormatsMode
+                    ? isZh
+                      ? `已自定义 ${selectedFormats.length} 种题型（可随时一键恢复真题默认搭配）`
+                      : `Customizing ${selectedFormats.length} formats`
+                    : isZh
+                      ? `默认已按真题考纲自动配齐所选科目的全部题型（共 ${selectedFormats.length} 种），无需重复勾选；如需专项只刷某一种小题型可点此展开。`
+                      : `Auto-matched to official formats (${selectedFormats.length}). Expand only if you want to drill specific sub-formats.`}
+                </span>
               </div>
-            </div>
+              <MaterialIcon
+                name={formatPanelOpen ? "expand_less" : "expand_more"}
+                className="text-xl text-[var(--warm-charcoal)] shrink-0"
+              />
+            </button>
+
+            {formatPanelOpen && (
+              <div className="px-5 pb-5 pt-2 border-t border-[var(--oat-border)] flex flex-col gap-4">
+                {customFormatsMode && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setCustomFormatsMode(false)}
+                      className="text-xs font-semibold text-[var(--matcha-800)] hover:underline"
+                    >
+                      {isZh ? "恢复全部真题默认题型" : "Reset to official defaults"}
+                    </button>
+                  </div>
+                )}
+
+                {customizableSections.map((group) => (
+                  <div
+                    key={group.sectionId}
+                    className="flex flex-col gap-2.5 p-3.5 rounded-[var(--radius-lg)] bg-[var(--oat-light)]/50"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-[var(--clay-black)]">
+                        {group.sectionName}
+                      </span>
+                      {!group.isSingleFixed && (
+                        <button
+                          type="button"
+                          onClick={() => resetSectionFormats(group.sectionId)}
+                          className="text-xs text-[var(--matcha-800)] hover:underline"
+                        >
+                          {isZh ? "全选本科目真题题型" : "Select all"}
+                        </button>
+                      )}
+                    </div>
+
+                    {group.isSingleFixed ? (
+                      <p className="text-xs text-[var(--warm-charcoal)]">
+                        {isZh
+                          ? `已自动匹配固定真题题型：${group.formats
+                              .map((f) =>
+                                formatLabel(f, ui, {
+                                  examType,
+                                  examProfile,
+                                  section: group.sectionId,
+                                }),
+                              )
+                              .join("、")}（无需重复勾选）`
+                          : `Fixed official format: ${group.formats
+                              .map((f) =>
+                                formatLabel(f, ui, {
+                                  examType,
+                                  examProfile,
+                                  section: group.sectionId,
+                                }),
+                              )
+                              .join(", ")}`}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {group.formats.map((fmtId) => {
+                          const isSelected = selectedFormats.includes(fmtId);
+                          const sectionSelectedCount = group.formats.filter((f) =>
+                            selectedFormats.includes(f),
+                          ).length;
+                          const label = formatLabel(fmtId, ui, {
+                            examType,
+                            examProfile,
+                            section: group.sectionId,
+                          });
+                          return (
+                            <div key={fmtId} className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => toggleFormatForSection(group.sectionId, fmtId)}
+                                disabled={isSelected && sectionSelectedCount <= 1}
+                                title={
+                                  isSelected && sectionSelectedCount <= 1
+                                    ? "每个科目至少保留 1 种题型"
+                                    : undefined
+                                }
+                                className={`px-3.5 py-2 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all min-h-[36px] ${
+                                  isSelected
+                                    ? "bg-[var(--matcha-300)] text-[var(--matcha-800)]"
+                                    : "bg-[var(--pure-white)] text-[var(--warm-charcoal)] border border-[var(--oat-border)] hover:bg-[var(--matcha-300)]/40"
+                                }`}
+                              >
+                                {label}
+                                {isSelected && sectionSelectedCount > 1 && (
+                                  <MaterialIcon name="close" className="text-xs" />
+                                )}
+                              </button>
+                              {group.formats.length > 1 &&
+                                !(isSelected && sectionSelectedCount === 1) && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      selectOnlyFormatForSection(group.sectionId, fmtId)
+                                    }
+                                    className="text-[11px] px-2 py-1 rounded-full text-[var(--warm-charcoal)] hover:text-[var(--clay-black)] hover:bg-[var(--pure-white)] transition-colors"
+                                    title={isZh ? `本科目只练「${label}」` : `Only ${label}`}
+                                  >
+                                    {isZh ? "仅练" : "Only"}
+                                  </button>
+                                )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {!hasAnyMultiFormatSection && (
+                  <p className="text-xs text-[var(--warm-charcoal)]">
+                    {isZh
+                      ? "当前所选科目均为固定真题题型，已自动为你配好，直接点击右侧「生成并开始」即可。"
+                      : "All selected sections use fixed official formats and are ready to generate."}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -578,10 +1145,15 @@ export function RouteComponent() {
           <TestBlueprintCard
             examType={examType}
             selectedSections={selectedSections}
+            sectionSplits={sectionSplits}
             examProfile={examProfile}
             selectedFormats={selectedFormats}
+            isCustomFormats={customFormatsMode}
+            difficultyTitle={isZh ? currentDifficultyBand.tierZh : currentDifficultyBand.tierEn}
+            difficultyRange={isZh ? currentDifficultyBand.rangeZh : currentDifficultyBand.rangeEn}
+            topicSummary={topicSummaryText}
             questionCount={questionCount}
-            weaknessAlign={weaknessAlign}
+            officialTotalQuestions={officialTotalQuestions}
             mode={mode}
             setMode={setMode}
             activeCount={activeCount}
@@ -600,14 +1172,18 @@ export function RouteComponent() {
         {completedResults.length > 0 && (
           <div className="mt-12">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-2xl font-headline font-bold text-[var(--clay-black)]">{ui("Hasil Generate")}</h2>
+              <h2 className="text-2xl font-headline font-bold text-[var(--clay-black)]">
+                {ui("Hasil Generate")}
+              </h2>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={resetAll}
                 className="text-[var(--warm-charcoal)] hover:text-[var(--pomegranate-400)]"
               >
-                <MaterialIcon name="delete_sweep" className="text-sm mr-1" />{ui("Bersihkan")}</Button>
+                <MaterialIcon name="delete_sweep" className="text-sm mr-1" />
+                {ui("Bersihkan")}
+              </Button>
             </div>
 
             {/* Tab Bar */}
@@ -637,6 +1213,7 @@ export function RouteComponent() {
                 const isActive = idx === activeTabIdx;
                 return (
                   <button
+                    type="button"
                     key={res.jobId}
                     role="tab"
                     aria-selected={isActive}
@@ -651,7 +1228,9 @@ export function RouteComponent() {
                   >
                     <MaterialIcon
                       name={questions.length > 0 ? "check_circle" : "sync"}
-                      className={`text-sm ${isActive ? "text-[var(--matcha-400)]" : ""} ${questions.length === 0 && !isActive ? "animate-spin" : ""}`}
+                      className={`text-sm ${isActive ? "text-[var(--matcha-400)]" : ""} ${
+                        questions.length === 0 && !isActive ? "animate-spin" : ""
+                      }`}
                     />
                     <span>
                       <LocalizedValue value={res.mode === "agentic" ? "Agentic" : "Quick"} />
@@ -697,7 +1276,13 @@ export function RouteComponent() {
       <PageTour
         storageKey={GENERATE_TOUR_KEY}
         autoDelay={600}
-        steps={locale === "zh-CN" ? generatePageStepsZh : locale === "en-US" ? generatePageStepsEn : generatePageSteps}
+        steps={
+          locale === "zh-CN"
+            ? generatePageStepsZh
+            : locale === "en-US"
+              ? generatePageStepsEn
+              : generatePageSteps
+        }
       />
       <TourHelpButton storageKey={GENERATE_TOUR_KEY} />
       <UpgradeDialog
@@ -719,74 +1304,94 @@ const generatePageSteps: Step[] = [
   {
     target: "[data-tour='generate-exam-type']",
     title: "Jenis Ujian",
-    content: "Pilih jenis ujian yang ingin kamu latih. Tersedia IELTS, TOEFL, JLPT, HSK, Goethe, TOPIK (Korea), TOAFL (Arab), dan DELE (Spanyol).",
+    content:
+      "Pilih jenis ujian yang ingin kamu latih. Tersedia IELTS, TOEFL, JLPT, HSK, Goethe, TOPIK (Korea), TOAFL (Arab), dan DELE (Spanyol).",
     spotlightPadding: 8,
   },
   {
     target: "[data-tour='generate-section']",
     title: "Section",
-    content: "Pilih section latihan. Setiap section yang dipilih mendapat soal dengan format yang sesuai.",
+    content:
+      "Pilih satu section untuk latihan fokus atau beberapa section sekaligus sesuai kebutuhan.",
     spotlightPadding: 8,
   },
   {
     target: "[data-tour='generate-count']",
     title: "Jumlah Soal",
-    content: "Atur jumlah soal yang ingin digenerate via preset atau slider. Maksimal 40 soal per generate.",
+    content:
+      "Preset jumlah soal menyesuaikan struktur resmi ujian dan section yang kamu pilih.",
     spotlightPadding: 8,
   },
   {
     target: "[data-tour='generate-difficulty']",
     title: "Tingkat Kesulitan",
-    content: "Pilih tingkat kesulitan. Label menyesuaikan dengan jenis ujian yang dipilih (misal: N5-N1 untuk JLPT, Band 4.0-8.0 untuk IELTS).",
-    spotlightPadding: 8,
-  },
-  {
-    target: "[data-tour='generate-format']",
-    title: "Format Soal",
-    content: "Pilih format soal (multiple choice, true/false, dll). Format tersedia tergantung exam type yang dipilih.",
+    content:
+      "Pilih tingkat kesulitan beserta rentang skor/level resmi yang sesuai dengan ujian pilihanmu.",
     spotlightPadding: 8,
   },
   {
     target: "[data-tour='generate-topic']",
     title: "Topik",
-    content: "Pilih topik yang ingin difokuskan. Bisa pilih lebih dari satu topik.",
+    content:
+      "Biarkan AI memilih topik otomatis, atau pilih sendiri topik ujian (jumlah topik tidak melebihi jumlah soal).",
     spotlightPadding: 8,
   },
   {
-    target: "[data-tour='generate-weakness']",
-    title: "Intelligent Focus",
-    content: "Atur fokus pada kelemahan kamu. AI akan menarget area yang perlu ditingkatkan berdasarkan riwayat jawaban.",
+    target: "[data-tour='generate-format']",
+    title: "Format Soal (Opsional)",
+    content:
+      "Secara default format soal sudah disesuaikan otomatis dengan ujian resmi. Buka bagian ini jika ingin melatih satu format tertentu saja.",
     spotlightPadding: 8,
   },
   {
     target: "[data-tour='generate-blueprint']",
     title: "Test Blueprint & Generate",
-    content: "Ringkasan konfigurasi kamu. Pilih mode Quick (cepat) atau Agentic (multi-tahap). Klik 'Generate & Launch' untuk memulai!",
+    content:
+      "Ringkasan konfigurasi kamu. Pilih mode Quick (cepat) atau Agentic (multi-tahap), lalu mulai generate!",
     spotlightPadding: 8,
   },
 ];
+
 const generatePageStepsZh: Step[] = generatePageSteps.map((step, index) => ({
   ...step,
-  title: ["考试类型", "科目", "题目数量", "难度", "题型", "主题", "智能侧重", "出题方案与生成"][index],
+  title: [
+    "考试类型",
+    "科目（支持单科专练）",
+    "真实题量预设",
+    "难度与目标分数段",
+    "考纲主题",
+    "高级自定义：题型微调",
+    "出题方案与生成",
+  ][index],
   content: [
     "选择要练习的考试，包括 IELTS、TOEFL、JLPT、HSK、Goethe、TOPIK、TOAFL 和 DELE。",
-    "选择一个或多个科目，每个所选科目都会获得对应题型的练习。",
-    "通过预设选项或滑块设置题量，每次最多生成 40 题。",
-    "选择难度；部分考试会显示对应的级别或分数。",
-    "选择题型，可选项取决于考试类型。",
-    "选择一个或多个练习主题。",
-    "设置练习侧重。当前滑块用于出题配置预览。",
-    "核对出题配置，选择快速或分步生成，然后开始。",
+    "点击即可单选某科专练（如整套全练听力或阅读），也可多选按真题比例组卷。",
+    "题量预设会根据真实考试卷面动态切换，例如雅思阅读 40 题、雅思写作 2 题。",
+    "5 档难度直接标明对应的真实官方分数或等级区间，帮助精准对标目标分。",
+    "默认由 AI 按该考试考纲自动搭配主题；手动勾选时数量不会超过题目总数。",
+    "默认已按真题自动配齐题型，无需重复选；想只练某一个小题型时可展开微调。",
+    "核对右侧出题方案、真实配比与预计耗时，选择快速或分步生成即可开始。",
   ][index],
 }));
+
 const generatePageStepsEn: Step[] = generatePageSteps.map((step, index) => ({
   ...step,
-  title: ["Exam Type", "Section", "Question Count", "Difficulty", "Question Format", "Topic", "Practice Focus", "Blueprint and Generate"][index],
+  title: [
+    "Exam Type",
+    "Section",
+    "Official Question Presets",
+    "Difficulty & Score Bands",
+    "Exam Topics",
+    "Optional Format Tuning",
+    "Blueprint and Generate",
+  ][index],
   content: [
-    "Choose the exam you want to practice.", "Choose one or more sections.",
-    "Set the question count with a preset or slider, up to 40 per generation.",
-    "Choose a difficulty level for the selected exam.", "Choose an available question format.",
-    "Choose one or more practice topics.", "Set the practice focus for this generation.",
-    "Review the configuration, choose quick or step by step generation, and start.",
+    "Choose the exam you want to practice.",
+    "Pick one section for focused drilling or combine multiple sections.",
+    "Question presets adapt to real official paper counts for each exam and section.",
+    "Difficulty tiers map directly to official score or level bands.",
+    "Use automatic syllabus topics or pick specific topics (capped by question count).",
+    "Formats match official tasks automatically. Expand only if you want to focus on a specific format.",
+    "Review your blueprint and launch quick or step-by-step generation.",
   ][index],
 }));

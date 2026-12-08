@@ -4,7 +4,7 @@ import type { GenerationInput } from "@labas/ai/schemas";
 import { encryptApiKey } from "./encryption";
 import { throwBadRequest, throwForbidden } from "./errors";
 import { consumeDailyAiQuotaInTx, getActiveSubscription } from "./entitlement";
-import { generationTokenBudget, PLATFORM_DAILY_LIMIT, PLATFORM_MAX_QUESTIONS, PLATFORM_USER_DAILY_LIMIT } from "./generation-policy";
+import { generationTokenBudget, PLATFORM_DAILY_LIMIT, PLATFORM_USER_DAILY_LIMIT, platformMaxQuestionsForUser } from "./generation-policy";
 
 export type PlatformGenerationInput = GenerationInput & {
   _isPlatformGeneration?: boolean;
@@ -46,7 +46,15 @@ export async function createGenerationJob(userId: string, input: PlatformGenerat
     }
     const budget = input._isPlatformGeneration ? generationTokenBudget(input) : 0;
     if (budget) {
-      if (input.questionCount > PLATFORM_MAX_QUESTIONS) throwBadRequest("Platform AI supports at most 20 questions per task");
+      const activeSub = await getActiveSubscription(tx, userId);
+      const maxQuestions = platformMaxQuestionsForUser(Boolean(activeSub));
+      if (input.questionCount > maxQuestions) {
+        throwBadRequest(
+          activeSub
+            ? `Platform AI supports at most ${maxQuestions} questions per task for members`
+            : `Platform AI supports at most ${maxQuestions} questions per task`,
+        );
+      }
       // Settled jobs use recorded consumption; unfinished reservations retain their
       // full upper limit, including cancelled jobs still stopping upstream work.
       await assertDailyAiBudget(tx, userId, budget);

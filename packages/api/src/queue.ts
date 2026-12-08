@@ -20,6 +20,7 @@ import {
 } from "@labas/ai";
 import { regenerateQuestions } from "@labas/ai/regenerate-questions";
 import { formatsForSection } from "@labas/ai/practice-policy";
+import { computeExamSectionSplit } from "@labas/ai/exam-catalog";
 import { findSimilarPairs } from "@labas/ai/deduplicate";
 import { OpenAICompatibleClient } from "@labas/ai/client";
 import { db } from "@labas/db";
@@ -174,10 +175,14 @@ function createAgenticProgressHandler(
 export function computeSectionSplit(
   selectedSections: string[],
   count: number,
+  examContext?: { examType?: string; examProfile?: string },
 ): SectionSplit[] {
   const sections = selectedSections.length > 0 ? selectedSections : ["READING"];
   if (sections.length <= 1) {
     return [{ section: sections[0]!, count }];
+  }
+  if (examContext?.examType) {
+    return computeExamSectionSplit(sections, count, examContext.examType, examContext.examProfile);
   }
   const base = Math.floor(count / sections.length);
   const remainder = count % sections.length;
@@ -827,7 +832,10 @@ export const generationWorker = new Worker<FastJobData>(
 
       const selectedMode = input.mode;
       const activeSections = input.selectedSections ?? [input.section];
-      const sectionSplits = computeSectionSplit(activeSections, input.questionCount);
+      const sectionSplits = computeSectionSplit(activeSections, input.questionCount, {
+        examType: input.examType,
+        examProfile: input.examProfile,
+      });
       const shards = splitIntoShards(sectionSplits);
 
 

@@ -67,6 +67,14 @@ describe("computeSectionSplit", () => {
     const result = computeSectionSplit(["READING"], 40);
     expect(result).toEqual([{ section: "READING", count: 40 }]);
   });
+
+  it("uses official exam weights when examContext is provided", () => {
+    const result = computeSectionSplit(["READING", "WRITING"], 20, { examType: "IELTS", examProfile: "ielts_academic" });
+    expect(result).toEqual([
+      { section: "READING", count: 18 },
+      { section: "WRITING", count: 2 },
+    ]);
+  });
 });
 
 describe("splitIntoShards", () => {

@@ -1,4 +1,4 @@
-import { examGenerationInstruction } from "./exam-catalog";
+import { examGenerationInstruction, getDifficultyBand } from "./exam-catalog";
 import type { GenerationInput } from "./schemas";
 import { getQuestionJsonSchemaDescription } from "./schema-to-prompt";
 import { buildContentLanguageRules, buildExplanationLanguageRule } from "./language-rules";
@@ -36,7 +36,7 @@ EXAM: ${examType}
 SECTION: ${section}
 ${examGenerationInstruction(examType, section, input.examProfile)}
 MATERIAL AND RESPONSE RULE: ${sectionMaterialInstruction(section)}
-DIFFICULTY: ${difficulty}/5
+DIFFICULTY: ${difficulty}/5 (${getDifficultyBand(examType, difficulty, input.examProfile).promptGuide})
 TOPICS: ${topics.join(", ")}
 FORMATS TO GENERATE: ${formats.join(", ")}
 

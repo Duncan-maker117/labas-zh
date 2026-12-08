@@ -24,6 +24,9 @@ export async function resolveGenerationInput(input: Omit<GenerationInput, "apiKe
     if (input.formats.some((format) => !sections.some((section) => getExamFormats(input.examType, section, input.examProfile).includes(format)))) throwBadRequest("Question format is not part of this exam profile");
   }
   if (input.questionCount < sections.length) throwBadRequest("Question count must cover every selected section");
+  if (input.topics.length > input.questionCount) {
+    input = { ...input, topics: input.topics.slice(0, input.questionCount) };
+  }
   for (const section of sections) {
     if (!formatsForSection(section, input.formats, options?.validateExam === false ? undefined : input.examType, input.examProfile).length) throwBadRequest("Choose a compatible question format for every selected section");
   }

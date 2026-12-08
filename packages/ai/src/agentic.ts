@@ -1,4 +1,4 @@
-import { examGenerationInstruction } from "./exam-catalog";
+import { examGenerationInstruction, getDifficultyBand } from "./exam-catalog";
 import { OpenAICompatibleClient } from "./client";
 import { sectionMaterialInstruction } from "./practice-policy";
 import { GenerationError } from "./errors";
@@ -87,7 +87,7 @@ ${examGenerationInstruction(input.examType, input.section, input.examProfile)}
 Requirements:
 - Language: ${getTargetLanguage(input.examType)}
 - Topics: ${input.topics.join(", ")}
-- Difficulty: ${input.difficulty}/5
+- Difficulty: ${input.difficulty}/5 (${getDifficultyBand(input.examType, input.difficulty, input.examProfile).promptGuide})
 - The passage should be natural, well-structured, and appropriate for the exam level
 - Length should be suitable for ${input.questionCount} comprehension questions
 
@@ -136,7 +136,7 @@ ${passage}
 
 Check:
 1. Grammar and spelling correctness
-2. Difficulty appropriateness (${input.difficulty}/5)
+2. Difficulty appropriateness (${input.difficulty}/5 — ${getDifficultyBand(input.examType, input.difficulty, input.examProfile).promptGuide})
 3. Length sufficiency for ${input.questionCount} questions
 4. Topic relevance: ${input.topics.join(", ")}
 5. Natural flow and coherence
