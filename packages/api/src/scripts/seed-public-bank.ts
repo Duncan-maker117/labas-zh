@@ -237,8 +237,8 @@ async function main() {
           .values({
             packageId: pkg.id,
             sectionTypeId: secId,
-            displayOrder: secOrder++,
-            timeLimitMin: Math.max(5, qIds.length * 2),
+            title: secId,
+            orderIndex: secOrder++,
           })
           .returning({ id: packageSection.id });
 
@@ -246,9 +246,9 @@ async function main() {
           let qOrder = 0;
           for (const qId of qIds) {
             await db.insert(sectionQuestion).values({
-              packageSectionId: secRow.id,
+              sectionId: secRow.id,
               questionId: qId,
-              questionOrder: qOrder++,
+              orderIndex: qOrder++,
             });
           }
         }
