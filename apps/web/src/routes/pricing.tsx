@@ -156,22 +156,41 @@ function PricingPage() {
 
         <Card className="clay-shadow bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[var(--radius-xl)]">
           <CardContent className="p-5">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-[var(--warm-charcoal)]">
-                今日平台 AI 生题与批改
-              </span>
-              <span className="text-xs font-bold text-[var(--slushie-800)]">
-                剩余 {status?.aiRemaining ?? 0} / {status?.aiLimit ?? 3} 次
-              </span>
-            </div>
-            <p className="text-2xl font-headline font-extrabold text-[var(--clay-black)]">
-              已用 {status?.aiUsed ?? 0} / {status?.aiLimit ?? 3} 次
-            </p>
-            <p className="mt-1 text-xs text-[var(--warm-charcoal)]">
-              涵盖 AI 智能出题、作文与口语批改
-            </p>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-[var(--warm-charcoal)]">
+                  今日平台 AI 生题与批改
+                </span>
+                <span className="text-xs font-bold text-[var(--slushie-800)]">
+                  {status?.aiLimit === null
+                    ? "管理员不限次"
+                    : `剩余 ${status?.aiRemaining ?? 0} / ${status?.aiLimit ?? 3} 次`}
+                </span>
+              </div>
+              <p className="text-2xl font-headline font-extrabold text-[var(--clay-black)]">
+                {status?.aiLimit === null
+                  ? "无限畅用"
+                  : `已用 ${status?.aiUsed ?? 0} / ${status?.aiLimit ?? 3} 次`}
+              </p>
+              <p className="mt-1 text-xs text-[var(--warm-charcoal)]">
+                单次最高可出 {status?.aiMaxQuestionsPerTask ?? 20} 题（次日 0 点重置今日次数）
+              </p>
           </CardContent>
         </Card>
+      </section>
+
+      {/* Clear Explanation of Daily AI Count vs Token Balance */}
+      <section className="mb-8">
+        <div className="rounded-[var(--radius-xl)] border border-[var(--oat-border)] bg-[var(--pure-white)] px-5 py-4 text-xs leading-relaxed text-[var(--warm-charcoal)]">
+          <p className="font-bold text-[var(--clay-black)] mb-1 flex items-center gap-1.5">
+            <MaterialIcon name="help_outline" className="text-sm text-[var(--matcha-600)]" />
+            「每日 AI 次数」和「赠送平台 AI 额度（Tokens）」是什么关系？
+          </p>
+          <p>
+            两者<strong>分开计算、同时生效</strong>：<strong>每日 AI 次数</strong>限制你当天最多能发起多少次平台 AI 生题/批改（北京时间每日 0 点自动刷新）；
+            <strong>赠送的 AI 额度（Tokens）</strong>是你账号里的总燃料余额，<strong>跨天不清空、用完为止</strong>，每次使用平台 AI 会按实际消耗扣除相应 Tokens。
+            当今日次数用完时，即使余额里还有赠送 Tokens，也需等次日 0 点次数刷新后继续使用平台 AI（或随时在出题页切换填自己的 API Key 不受次数限制）。
+          </p>
+        </div>
       </section>
 
       {/* Plans Grid */}

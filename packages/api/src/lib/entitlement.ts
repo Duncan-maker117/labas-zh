@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import {
   db,
+  user,
   platformConfig,
   userSubscription,
   dailyUsageQuota,
@@ -249,11 +250,21 @@ export async function getActiveSubscription(
   return isActive ? sub : null;
 }
 
+async function isAdminUser(executor: DbExecutor, userId: string): Promise<boolean> {
+  const [row] = await executor
+    .select({ role: user.role, suspended: user.suspended })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return row?.role === "admin" && !row.suspended;
+}
+
 export async function getUserEntitlement(userId: string, now = new Date()) {
   const settings = await getBillingSettings();
   const quotaDate = getBeijingDateKey(now);
 
-  const [sub, usageRows] = await Promise.all([
+  const [isAdmin, sub, usageRows] = await Promise.all([
+    isAdminUser(db, userId),
     getActiveSubscription(db, userId, now),
     db
       .select()
@@ -271,24 +282,26 @@ export async function getUserEntitlement(userId: string, now = new Date()) {
   const practiceUsed = usage?.practiceUsed ?? 0;
   const aiUsed = usage?.aiUsed ?? 0;
 
-  const isMember = Boolean(sub);
-  const planCode = isMember && sub && PLAN_CODES.includes(sub.planCode as PlanCode)
-    ? (sub.planCode as PlanCode)
-    : null;
+  const isMember = isAdmin || Boolean(sub);
+  const planCode =
+    !isAdmin && sub && PLAN_CODES.includes(sub.planCode as PlanCode)
+      ? (sub.planCode as PlanCode)
+      : null;
   const activePlan = planCode ? settings.plans[planCode] : null;
 
   const practiceLimit = isMember ? null : settings.freeDailyPracticeLimit;
   const practiceRemaining =
     practiceLimit === null ? null : Math.max(0, practiceLimit - practiceUsed);
 
-  const aiLimit = activePlan ? activePlan.dailyAiLimit : settings.freeDailyAiLimit;
-  const aiRemaining = Math.max(0, aiLimit - aiUsed);
-  const aiMaxQuestionsPerTask = activePlan ? activePlan.maxQuestionsPerTask : 20;
+  const aiLimit = isAdmin ? null : activePlan ? activePlan.dailyAiLimit : settings.freeDailyAiLimit;
+  const aiRemaining = aiLimit === null ? null : Math.max(0, aiLimit - aiUsed);
+  const aiMaxQuestionsPerTask = isAdmin ? 120 : activePlan ? activePlan.maxQuestionsPerTask : 20;
 
   return {
+    isAdmin,
     isMember,
     planCode,
-    planName: activePlan?.name ?? null,
+    planName: isAdmin ? "系统管理员（全站最高权限）" : activePlan?.name ?? null,
     startsAt: sub?.startsAt ?? null,
     endsAt: sub?.endsAt ?? null,
     quotaDate,
@@ -316,6 +329,7 @@ export async function consumeDailyPracticeQuota(
   const quotaDate = getBeijingDateKey(now);
 
   await db.transaction(async (tx) => {
+    if (await isAdminUser(tx, userId)) return;
     const activeSub = await getActiveSubscription(tx, userId, now);
     if (activeSub) return;
 
@@ -364,6 +378,9 @@ export async function consumeDailyAiQuotaInTx(
   userId: string,
   now = new Date(),
 ): Promise<{ isMember: boolean; aiLimit: number; aiUsedAfter: number }> {
+  if (await isAdminUser(tx, userId)) {
+    return { isMember: true, aiLimit: 999_999, aiUsedAfter: 0 };
+  }
   const settings = await getBillingSettings(tx);
   const quotaDate = getBeijingDateKey(now);
   const activeSub = await getActiveSubscription(tx, userId, now);

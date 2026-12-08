@@ -43,6 +43,7 @@ export async function createGenerationJob(userId: string, input: PlatformGenerat
     await tx.execute(sql`select pg_advisory_xact_lock(770012)`);
     const [owner] = await tx.select().from(user).where(eq(user.id, userId));
     if (!owner || owner.suspended) throwForbidden("Account is suspended");
+    const isAdmin = owner.role === "admin";
     const unsettled = await tx.select({ id: creditTransaction.id }).from(creditTransaction).where(and(
       eq(creditTransaction.userId, userId), eq(creditTransaction.type, "generation_reserve"),
       sql`not exists (select 1 from credit_transaction settled where settled.user_id = ${userId} and settled.type = 'generation_settlement' and settled.description = ${creditTransaction.description})`,
@@ -50,10 +51,13 @@ export async function createGenerationJob(userId: string, input: PlatformGenerat
     const active = await tx.select({ id: generationJob.id }).from(generationJob).where(and(
       eq(generationJob.userId, userId), notInArray(generationJob.status, terminalStatuses),
     ));
-    if (input._isPlatformGeneration ? active.length > 0 || unsettled.length > 0 : active.length >= 3) {
+    if (input._isPlatformGeneration && !isAdmin ? active.length > 0 || unsettled.length > 0 : active.length >= 3) {
       throwBadRequest("Generation already in progress");
     }
-    const budget = input._isPlatformGeneration ? generationTokenBudget(input) : 0;
+    const budget = input._isPlatformGeneration && !isAdmin ? generationTokenBudget(input) : 0;
+    if (input._isPlatformGeneration && isAdmin && input.questionCount > 120) {
+      throwBadRequest("Platform AI supports at most 120 questions per task");
+    }
     if (budget) {
       const [activeSub, settings] = await Promise.all([
         getActiveSubscription(tx, userId),

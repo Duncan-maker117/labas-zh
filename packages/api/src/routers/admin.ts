@@ -27,6 +27,8 @@ export const adminRouter = router({
   }),
 
   getMyCredit: protectedProcedure.query(async ({ ctx }) => {
+    const [currentUser] = await db.select({ role: schema.user.role, suspended: schema.user.suspended }).from(schema.user).where(eq(schema.user.id, ctx.session.user.id)).limit(1);
+    const isAdmin = currentUser?.role === "admin" && !currentUser.suspended;
     const config = await getPlatformAiConfig();
     const platformAiReady = !!(config.apiKey || env.PLATFORM_AI_API_KEY);
     let credit = await getUserCredit(ctx.session.user.id);
@@ -54,6 +56,7 @@ export const adminRouter = router({
       ));
 
     return {
+      isAdmin,
       tokenBalance: credit.tokenBalance,
       lifetimeTokensUsed: credit.lifetimeTokensUsed,
       freeCreditsEnabled: enabledVal === "true",

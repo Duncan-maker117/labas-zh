@@ -82,14 +82,17 @@ export function RouteComponent() {
     refetchInterval: (query) => ((query.state.data?.reservedAllowance ?? 0) > 0 ? 3000 : false),
   });
   const billingStatus = useQuery(trpc.billing.getStatus.queryOptions());
+  const isAdmin = billingStatus.data?.isAdmin === true || myCredit.data?.isAdmin === true;
   const isMember = billingStatus.data?.isMember === true;
-  const maxAllowedQuestions = useFreeCredits
-    ? platformMaxQuestionsForUser(
-        isMember,
-        billingStatus.data?.planCode,
-        billingStatus.data?.aiMaxQuestionsPerTask,
-      )
-    : BYOK_MAX_QUESTIONS;
+  const maxAllowedQuestions = isAdmin
+    ? BYOK_MAX_QUESTIONS
+    : useFreeCredits
+      ? platformMaxQuestionsForUser(
+          isMember,
+          billingStatus.data?.planCode,
+          billingStatus.data?.aiMaxQuestionsPerTask,
+        )
+      : BYOK_MAX_QUESTIONS;
 
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeReason, setUpgradeReason] = useState<string | null>(null);
@@ -400,12 +403,12 @@ export function RouteComponent() {
           ? aiText.notConfigured
           : questionCount > maxAllowedQuestions
             ? platformTooManyMsg
-            : tokenBalance < requiredAllowance
+            : !isAdmin && tokenBalance < requiredAllowance
               ? aiText.insufficient
               : null;
 
   const canUseAi = useFreeCredits
-    ? !myCredit.isPending && !platformIssue && (myCredit.data?.reservedAllowance ?? 0) === 0
+    ? !myCredit.isPending && !platformIssue && (isAdmin || (myCredit.data?.reservedAllowance ?? 0) === 0)
     : !!selectedConfig;
 
   const resolvedPromptTopics = useMemo(() => {
@@ -551,24 +554,35 @@ export function RouteComponent() {
           <div className="flex flex-wrap items-center gap-3 text-sm text-[var(--clay-black)]">
             <MaterialIcon name="auto_awesome" className="text-[var(--matcha-600)]" />
             <span>
-              今日平台 AI 剩余次数：
-              <strong className="text-[var(--matcha-700)]">
-                {billingStatus.data.aiRemaining} / {billingStatus.data.aiLimit} 次
-              </strong>
-              {" · "}
-              单次最高{" "}
-              <strong className="text-[var(--matcha-700)]">
-                {platformMaxQuestionsForUser(
-                  isMember,
-                  billingStatus.data?.planCode,
-                  billingStatus.data?.aiMaxQuestionsPerTask,
-                )} 题
-              </strong>
-              （包含 AI 生成题目与作文/口语批改，每日 0 点重置）
+              {isAdmin ? (
+                <>
+                  管理员全权限账号：
+                  <strong className="text-[var(--matcha-700)]">
+                    每日平台 AI 次数与题目数均不限（单次最高 {BYOK_MAX_QUESTIONS} 题）
+                  </strong>
+                </>
+              ) : (
+                <>
+                  今日平台 AI 剩余次数：
+                  <strong className="text-[var(--matcha-700)]">
+                    {billingStatus.data.aiRemaining} / {billingStatus.data.aiLimit} 次
+                  </strong>
+                  {" · "}
+                  单次最高{" "}
+                  <strong className="text-[var(--matcha-700)]">
+                    {platformMaxQuestionsForUser(
+                      isMember,
+                      billingStatus.data?.planCode,
+                      billingStatus.data?.aiMaxQuestionsPerTask,
+                    )} 题
+                  </strong>
+                  （包含 AI 生成题目与作文/口语批改，每日 0 点重置）
+                </>
+              )}
             </span>
           </div>
           <Link to="/pricing" className="text-xs font-bold text-[var(--matcha-700)] hover:underline">
-            {isMember ? "查看会员权益 →" : "升级会员解锁单次 40 题完整真题 →"}
+            {isAdmin ? "管理会员与权益 →" : isMember ? "查看会员权益 →" : "升级会员解锁单次 40~80 题完整真题 →"}
           </Link>
         </div>
       )}
