@@ -4,7 +4,7 @@ const copy = {
   "zh-CN": {
     title: "平台 AI", description: "选择练习内容后直接生成，无需配置。", balance: "可用 AI 额度", reserved: "进行中任务预留", loading: "正在检查 AI 服务…", retry: "重新检查",
     unavailable: "AI 服务暂不可用，请稍后重试或联系平台管理员。", notConfigured: "平台 AI 尚未开通，请联系平台管理员。", loadError: "暂时无法读取 AI 额度，请重试。",
-    insufficient: "本次所需额度不足，请减少题目数量、选择快速生成，或联系平台管理员。", tooMany: "普通用户平台 AI 每次最多生成 20 题，升级会员可提升至 40 题，或改用个人 API Key。", tooManyMember: "会员平台 AI 每次最多生成 40 题，更多题量请改用个人 API Key 或分次生成。",
+    insufficient: "本次所需额度不足，请减少题目数量、选择快速生成，或联系平台管理员。", tooMany: "普通用户平台 AI 每次最多生成 20 题，升级会员可提升至 40~80 题，或改用个人 API Key。", tooManyMember: "已超出当前会员套餐单次平台 AI 题量上限，升级更高档套餐或改用个人 API Key 可出更多题。",
     estimate: "本次最多预留", units: "单位额度", settlement: "完成后按消耗结算，退回未用额度。失败或取消仅结算已发生的用量；服务商未返回用量时按保守估计结算。",
     advanced: "高级选项", ownKey: "使用自己的 API Key（可选）", keyLabel: "选择自己的 AI 配置", chooseKey: "选择配置", manage: "管理个人配置", missingKey: "请先添加个人配置，或关闭此选项使用平台 AI。",
     settingsTitle: "高级 AI 配置", settingsHelp: "普通使用无需填写 API Key。只有希望使用个人 AI 服务时，才需要在这里配置。", settingsDescription: "管理 AI 用量、账号和界面偏好。", usageTab: "AI 用量",

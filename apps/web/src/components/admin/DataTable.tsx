@@ -141,14 +141,14 @@ function DataTableInner<T>({
                 }
               >
                 <span className="inline-flex items-center gap-1">
-                  {col.header}
+                  {col.header ? ui(col.header) : ""}
                   {col.sortable && sortColumn === col.id && (
                     <span className="text-xs">{sortDirection === "asc" ? "\u25B2" : "\u25BC"}</span>
                   )}
                 </span>
               </th>
             ))}
-            {actions && <th className={`${cn.th} text-center ${actionsHeader === "" ? "w-12" : ""}`}>{actionsHeader}</th>}
+            {actions && <th className={`${cn.th} text-center ${actionsHeader === "" ? "w-12" : ""}`}>{actionsHeader ? ui(actionsHeader) : ""}</th>}
           </tr>
         </thead>
         <tbody className={cn.tbody}>

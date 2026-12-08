@@ -17,7 +17,7 @@ export const Route = createFileRoute("/admin/")({
 });
 
 function AdminDashboard() {
-  const { ui } = useLocale();
+  const { ui, locale } = useLocale();
   const stats = useQuery(trpc.admin.dashboardStats.queryOptions());
   const trends = useQuery(trpc.admin.dashboardTrends.queryOptions());
   const activeUsers = useQuery(trpc.admin.activeAttempts.queryOptions());
@@ -46,7 +46,7 @@ function AdminDashboard() {
         <StatCard
           label={ui("Total Users")}
           value={s?.totalUsers ?? 0}
-          delta={t ? `+${t.dailySignups.filter((d) => d.count > 0).length} hari aktif` : undefined}
+          delta={t ? (locale === "zh-CN" ? `近30天有 ${t.dailySignups.filter((d) => d.count > 0).length} 天活跃` : `+${t.dailySignups.filter((d) => d.count > 0).length} hari aktif`) : undefined}
           icon={<MaterialIcon name="group" className="text-[var(--warm-silver)]" />}
         />
         <StatCard
@@ -71,7 +71,7 @@ function AdminDashboard() {
           label={ui("Latihan 7 Hari")}
           value={t?.activeCounts?.week ?? 0}
           deltaColor="green"
-          sub={`${t?.activeCounts?.today ?? 0} hari ini`}
+          sub={locale === "zh-CN" ? `今日 ${t?.activeCounts?.today ?? 0} 次` : `${t?.activeCounts?.today ?? 0} hari ini`}
         />
         <StatCard
           label={ui("Completion Rate")}

@@ -20,12 +20,13 @@ interface EditablePlan {
   priceYuan: number;
   durationDays: number;
   dailyAiLimit: number;
+  maxQuestionsPerTask: number;
   bonusTokens: number;
   description: string;
 }
 
 const PLAN_LABELS: Record<PlanCode, string> = {
-  monthly: "月度会员",
+  monthly: "月度冲刺卡",
   half_year: "半年备考卡",
   yearly: "年度畅学卡",
 };
@@ -241,7 +242,7 @@ function AdminBillingPage() {
                   id="grant-note"
                   value={grantNote}
                   onChange={(e) => setGrantNote(e.target.value)}
-                  placeholder="例如：微信收款 119 元"
+                  placeholder="例如：微信收款 139 元"
                 />
               </div>
 
@@ -442,6 +443,31 @@ function AdminBillingPage() {
                                   [code]: {
                                     ...prev[code],
                                     dailyAiLimit: Math.max(1, Number(e.target.value) || 1),
+                                  },
+                                }
+                              : prev,
+                          )
+                        }
+                        className="bg-[var(--pure-white)]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor={`plan-maxq-${code}`} className="text-xs">单次平台 AI 最高出题数</Label>
+                      <Input
+                        id={`plan-maxq-${code}`}
+                        type="number"
+                        min={20}
+                        max={120}
+                        step={5}
+                        value={plan.maxQuestionsPerTask}
+                        onChange={(e) =>
+                          setPlansForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  [code]: {
+                                    ...prev[code],
+                                    maxQuestionsPerTask: Math.min(120, Math.max(20, Number(e.target.value) || 20)),
                                   },
                                 }
                               : prev,

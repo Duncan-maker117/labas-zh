@@ -52,7 +52,7 @@ type SortBy = "" | "balance" | "usage" | "recent";
 type SortDir = "asc" | "desc";
 
 function AdminCredits() {
-  const { ui } = useLocale();
+  const { ui, locale } = useLocale();
   const s = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const page = s.page;
@@ -129,7 +129,7 @@ function AdminCredits() {
 
   function formatDate(d: string | Date | null) {
     if (!d) return "-";
-    return new Date(d).toLocaleDateString("id-ID", {
+    return new Date(d).toLocaleString(locale === "zh-CN" ? "zh-CN" : locale, {
       day: "numeric",
       month: "short",
       hour: "2-digit",
@@ -434,7 +434,7 @@ function AdminCredits() {
                               </td>
                               <td className="px-4 py-2.5 text-xs text-[var(--warm-charcoal)]">{txn.description ?? "-"}</td>
                               <td className="px-4 py-2.5 text-right text-xs text-[var(--warm-charcoal)]">
-                                {new Date(txn.createdAt).toLocaleDateString("id-ID", {
+                                {new Date(txn.createdAt).toLocaleString(locale === "zh-CN" ? "zh-CN" : locale, {
                                   day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
                                 })}
                               </td>

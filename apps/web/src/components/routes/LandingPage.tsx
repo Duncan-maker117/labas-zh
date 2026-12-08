@@ -8,12 +8,17 @@ import { images } from "@/lib/app-images";
 import { OptimizedImage } from "@/components/OptimizedImage";
 import { useLocale } from "@/lib/locale";
 import { BrandLogo } from "@/components/BrandLogo";
+import {
+  BankUiPreview,
+  GenerateUiPreview,
+  MiniFeatureSnapshot,
+  MockExamUiPreview,
+} from "@/components/landing/LandingLivePreviews";
 
-function FeatureArtwork({ src }: { src: string }) {
+function FeatureArtwork({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex aspect-video items-center justify-center p-8">
-      <div className="absolute left-5 top-4"><BrandLogo className="h-10 w-[120px]" /></div>
-      <img src={src} alt="" loading="lazy" className="h-full max-h-[360px] w-auto max-w-full object-contain pt-8" />
+    <div className="relative aspect-video w-full overflow-hidden">
+      {children}
     </div>
   );
 }
@@ -115,14 +120,21 @@ export function LandingPage() {
                 className="w-full h-auto object-contain transform transition-transform duration-700 group-hover:scale-105 group-hover:-rotate-1 relative z-10"
               />
               {/* Variatif Floating Elements */}
-              <div className="absolute -top-8 -left-8 md:-top-12 md:-left-12 w-32 md:w-40 h-auto z-20 hidden sm:block">
-                <img src={images.generateAi.src} alt="" loading="lazy" className="w-full h-auto drop-shadow-2xl" />
+              {/* 个人 IP 形象漂浮装饰 */}
+              <div className="absolute -top-6 -left-6 md:-top-10 md:-left-10 z-20 hidden sm:flex flex-col items-center">
+                <img src="/brand/duncan-idea.png" alt="Duncan 灵感出题" loading="lazy" className="w-24 md:w-32 h-auto drop-shadow-2xl" />
+                <span className="mt-1 px-2.5 py-0.5 rounded-full bg-[var(--pure-white)] border border-[var(--oat-border)] text-[11px] font-bold text-[var(--clay-black)] shadow-sm">
+                  AI 真题出题
+                </span>
               </div>
-              <div className="absolute -bottom-8 -right-8 md:-bottom-12 md:-right-12 w-40 md:w-48 h-auto z-20 hidden sm:block">
-                <img src={images.mocktest.src} alt="" loading="lazy" className="w-full h-auto drop-shadow-2xl" />
+              <div className="absolute -bottom-8 -right-4 md:-bottom-10 md:-right-8 z-20 hidden sm:flex flex-col items-center">
+                <img src="/brand/duncan-host.png" alt="Duncan 主讲立绘" loading="lazy" className="w-28 md:w-36 h-auto drop-shadow-2xl" />
+                <span className="mt-1 px-2.5 py-0.5 rounded-full bg-[var(--matcha-300)] border border-[var(--matcha-600)] text-[11px] font-bold text-[var(--matcha-800)] shadow-sm">
+                  真题模拟考场
+                </span>
               </div>
-              <div className="absolute top-[40%] -left-16 md:-left-24 w-24 md:w-32 h-auto z-0 hidden lg:block opacity-80 blur-[1px]">
-                <img src={images.progress.src} alt="" loading="lazy" className="w-full h-auto drop-shadow-xl" />
+              <div className="absolute top-[40%] -left-16 md:-left-20 w-24 md:w-28 h-auto z-20 hidden lg:block">
+                <img src="/brand/duncan-think.png" alt="Duncan 思考" loading="lazy" className="w-20 md:w-24 h-auto drop-shadow-xl relative z-20" />
               </div>
             </div>
           </div>
@@ -162,7 +174,7 @@ export function LandingPage() {
                   <div className="absolute inset-0 bg-gradient-to-tr from-[var(--ube-400)] via-[var(--matcha-300)] to-[var(--lemon-400)] rounded-[48px] transform rotate-1 group-hover:rotate-2 transition-transform duration-700 opacity-60 blur-xl"></div>
                   <div className="absolute inset-0 bg-gradient-to-tr from-[var(--ube-400)] via-[var(--matcha-300)] to-[var(--lemon-400)] rounded-[48px] transform rotate-1 group-hover:rotate-2 transition-transform duration-700"></div>
                   <div className="relative rounded-[48px] overflow-hidden border-[6px] border-[var(--pure-white)] shadow-[0_30px_80px_rgba(0,0,0,0.2)] bg-[var(--oat-light)] transform transition-transform duration-700 group-hover:-translate-y-2">
-                    <FeatureArtwork src={images.generateAi.src} />
+                    <FeatureArtwork><GenerateUiPreview /></FeatureArtwork>
                   </div>
 
                   {/* Floating badge 1 */}
@@ -194,7 +206,7 @@ export function LandingPage() {
                 <div className="flex-1 w-full lg:w-1/2 relative group">
                   <div className="absolute inset-0 bg-gradient-to-tr from-[var(--matcha-400)] to-[var(--lemon-400)] rounded-[40px] transform -rotate-3 group-hover:-rotate-6 transition-transform duration-700"></div>
                   <div className="relative rounded-[40px] overflow-hidden border-4 border-[var(--pure-white)] shadow-[0_20px_60px_rgba(0,0,0,0.15)] transform transition-transform duration-700 group-hover:-translate-y-2 bg-[var(--oat-light)]">
-                    <FeatureArtwork src={images.latihanSoal.src} />
+                    <FeatureArtwork><BankUiPreview /></FeatureArtwork>
                   </div>
 
                   {/* Floating badge */}
@@ -238,7 +250,7 @@ export function LandingPage() {
                 <div className="flex-1 w-full lg:w-1/2 relative group">
                   <div className="absolute inset-0 bg-gradient-to-tr from-[var(--slushie-500)] to-[var(--ube-400)] rounded-[40px] transform rotate-3 group-hover:rotate-6 transition-transform duration-700"></div>
                   <div className="relative rounded-[40px] overflow-hidden border-4 border-[var(--pure-white)] shadow-[0_20px_60px_rgba(0,0,0,0.15)] transform transition-transform duration-700 group-hover:-translate-y-2 bg-[var(--oat-light)]">
-                    <FeatureArtwork src={images.mocktest.src} />
+                    <FeatureArtwork><MockExamUiPreview /></FeatureArtwork>
                   </div>
 
                   {/* Floating badge */}
@@ -296,7 +308,7 @@ export function LandingPage() {
               {/* Feature 1 */}
               <Card className="clay-shadow clay-hover bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[24px] overflow-hidden group p-4">
                 <div className="h-56 w-full flex items-center justify-center p-2">
-                  <img src={images.generateAi.src} alt={ui("AI Generator")} loading="lazy" className="h-full w-auto object-contain transform group-hover:scale-110 group-hover:rotate-3 transition-transform duration-500 drop-shadow-lg" />
+                  <MiniFeatureSnapshot kind="ai" />
                 </div>
                 <CardContent className="p-6">
                   <h3 className="font-headline text-[32px] font-semibold text-[var(--clay-black)] tracking-[-0.64px] mb-3 leading-tight">
@@ -311,7 +323,7 @@ export function LandingPage() {
               {/* Feature 2 */}
               <Card className="clay-shadow clay-hover bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[24px] overflow-hidden group p-4">
                 <div className="h-56 w-full flex items-center justify-center p-2">
-                  <img src={images.latihanSoal.src} alt={ui("Latihan Soal")} loading="lazy" className="h-full w-auto object-contain transform group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-500 drop-shadow-lg" />
+                  <MiniFeatureSnapshot kind="bank" />
                 </div>
                 <CardContent className="p-6">
                   <h3 className="font-headline text-[32px] font-semibold text-[var(--clay-black)] tracking-[-0.64px] mb-3 leading-tight">
@@ -326,7 +338,7 @@ export function LandingPage() {
               {/* Feature 3 */}
               <Card className="clay-shadow clay-hover bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[24px] overflow-hidden group p-4">
                 <div className="h-56 w-full flex items-center justify-center p-2">
-                  <img src={images.mocktest.src} alt={ui("Mock Test")} loading="lazy" className="h-full w-auto object-contain transform group-hover:scale-110 group-hover:rotate-3 transition-transform duration-500 drop-shadow-lg" />
+                  <MiniFeatureSnapshot kind="exam" />
                 </div>
                 <CardContent className="p-6">
                   <h3 className="font-headline text-[32px] font-semibold text-[var(--clay-black)] tracking-[-0.64px] mb-3 leading-tight">
@@ -341,7 +353,7 @@ export function LandingPage() {
               {/* Feature 4 */}
               <Card className="clay-shadow clay-hover bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[24px] overflow-hidden group p-4">
                 <div className="h-56 w-full flex items-center justify-center p-2">
-                  <img src={images.progress.src} alt={ui("Progress Tracking")} loading="lazy" className="h-full w-auto object-contain transform group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-500 drop-shadow-lg" />
+                  <MiniFeatureSnapshot kind="analytics" />
                 </div>
                 <CardContent className="p-6">
                   <h3 className="font-headline text-[32px] font-semibold text-[var(--clay-black)] tracking-[-0.64px] mb-3 leading-tight">
@@ -356,7 +368,7 @@ export function LandingPage() {
               {/* Feature 5 */}
               <Card className="clay-shadow clay-hover bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[24px] overflow-hidden group p-4">
                 <div className="h-56 w-full flex items-center justify-center p-2">
-                  <img src={images.vocabulary.src} alt={ui("Vocabulary")} loading="lazy" className="h-full w-auto object-contain transform group-hover:scale-110 group-hover:rotate-3 transition-transform duration-500 drop-shadow-lg" />
+                  <MiniFeatureSnapshot kind="vocab" />
                 </div>
                 <CardContent className="p-6">
                   <h3 className="font-headline text-[32px] font-semibold text-[var(--clay-black)] tracking-[-0.64px] mb-3 leading-tight">
@@ -371,7 +383,7 @@ export function LandingPage() {
               {/* Feature 6 */}
               <Card className="clay-shadow clay-hover bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[24px] overflow-hidden group p-4">
                 <div className="h-56 w-full flex items-center justify-center p-2">
-                  <img src={images.diskusi.src} alt={ui("Diskusi")} loading="lazy" className="h-full w-auto object-contain transform group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-500 drop-shadow-lg" />
+                  <MiniFeatureSnapshot kind="community" />
                 </div>
                 <CardContent className="p-6">
                   <h3 className="font-headline text-[32px] font-semibold text-[var(--clay-black)] tracking-[-0.64px] mb-3 leading-tight">

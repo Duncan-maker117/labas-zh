@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -78,9 +78,28 @@ function PricingPage() {
         <h1 className="text-3xl md:text-4xl font-headline font-extrabold text-[var(--clay-black)] tracking-tight">
           升级会员，无限畅刷题库与更多 AI 次数
         </h1>
-        <p className="text-sm md:text-base text-[var(--warm-charcoal)] max-w-2xl">
-          免费用户每日自动重置免费刷题与 AI 体验次数；开通会员后全站固定题库不限次练习，并享受更高的每日 AI 生题与作文口语批改额度，无需自己配置 API Key。
+        <p className="text-sm md:text-base text-[var(--warm-charcoal)] max-w-3xl">
+          免费用户每日自动重置刷题与 AI 体验次数；升级会员后可无限次畅刷全站公开/固定题库，并按套餐档位解锁更高的每日 AI 次数、单次整卷题量上限与平台赠送额度（无需自己配置 API Key）。
         </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--warm-charcoal)]">
+          <span className="font-semibold text-[var(--clay-black)]">固定题库入口：</span>
+          <Link
+            to="/packages"
+            search={{ tab: "all" }}
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--oat-border)] bg-[var(--pure-white)] px-3 py-1 font-medium text-[var(--matcha-800)] hover:bg-[var(--matcha-50)]"
+          >
+            <MaterialIcon name="folder" className="text-xs" />
+            练习套题（全部公开套题）
+          </Link>
+          <Link
+            to="/bank"
+            search={{ tab: "public" }}
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--oat-border)] bg-[var(--pure-white)] px-3 py-1 font-medium text-[var(--matcha-800)] hover:bg-[var(--matcha-50)]"
+          >
+            <MaterialIcon name="database" className="text-xs" />
+            题库（公开题目）
+          </Link>
+        </div>
       </section>
 
       {/* Current Membership & Today's Quota */}
@@ -166,6 +185,12 @@ function PricingPage() {
             const monthlyEquivalent = Math.round(
               (plan.priceYuan / (plan.durationDays / 30)) * 10,
             ) / 10;
+            const monthlyBase = plans.find((p) => p.code === "monthly")?.priceYuan ?? 39;
+            const discountRatio =
+              plan.code !== "monthly" && monthlyBase > 0
+                ? Math.round((monthlyEquivalent / monthlyBase) * 100) / 10
+                : null;
+            const maxQ = plan.maxQuestionsPerTask ?? (plan.code === "yearly" ? 80 : plan.code === "half_year" ? 60 : 40);
 
             return (
               <button
@@ -195,11 +220,12 @@ function PricingPage() {
                     {plan.priceYuan}
                   </span>
                   <span className="text-xs text-[var(--warm-charcoal)]">
-                    / {plan.durationDays} 天（约 ¥{monthlyEquivalent}/月）
+                    / {plan.durationDays} 天（约 ¥{monthlyEquivalent}/月
+                    {discountRatio ? ` · 约 ${discountRatio} 折` : ""}）
                   </span>
                 </div>
 
-                <p className="text-xs text-[var(--warm-charcoal)] mb-4 min-h-[32px]">
+                <p className="text-xs text-[var(--warm-charcoal)] mb-4 min-h-[36px]">
                   {plan.description}
                 </p>
 
@@ -209,27 +235,102 @@ function PricingPage() {
                       name="check_circle"
                       className="text-sm text-[var(--matcha-600)]"
                     />
-                    全站固定题库无限次畅刷
+                    全站公开 / 固定题库 <strong>无限次畅刷</strong>
                   </li>
                   <li className="flex items-center gap-2">
                     <MaterialIcon
                       name="check_circle"
                       className="text-sm text-[var(--matcha-600)]"
                     />
-                    平台 AI 生题与作文批改：<strong>每日 {plan.dailyAiLimit} 次</strong>
+                    每日 AI 生题与批改：<strong>{plan.dailyAiLimit} 次 / 天</strong>
                   </li>
                   <li className="flex items-center gap-2">
                     <MaterialIcon
                       name="check_circle"
                       className="text-sm text-[var(--matcha-600)]"
                     />
-                    额外赠送 {(plan.bonusTokens / 10000).toFixed(0)} 万平台 AI 额度
+                    单次 AI 最高出题：<strong>{maxQ} 题 / 次</strong>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <MaterialIcon
+                      name="check_circle"
+                      className="text-sm text-[var(--matcha-600)]"
+                    />
+                    赠送平台 AI 额度：<strong>{(plan.bonusTokens / 10000).toFixed(0)} 万 Tokens</strong>
                   </li>
                 </ul>
               </button>
             );
           })}
         </div>
+
+        {/* Tier Comparison Table */}
+        {plans.length >= 3 && (
+          <Card className="mt-5 bg-[var(--pure-white)] border-2 border-[var(--oat-border)] rounded-[var(--radius-xl)] overflow-hidden">
+            <CardContent className="p-0 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[var(--oat-light)] text-[var(--clay-black)]">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">权益对比</th>
+                    <th className="px-4 py-3 font-semibold text-[var(--warm-charcoal)]">免费体验</th>
+                    {plans.map((p) => (
+                      <th key={p.code} className="px-4 py-3 font-bold text-[var(--matcha-800)]">
+                        {p.name}（¥{p.priceYuan}）
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--oat-border)] text-[var(--clay-black)]">
+                  <tr>
+                    <td className="px-4 py-3 font-medium">公开 / 固定题库刷题</td>
+                    <td className="px-4 py-3 text-[var(--warm-charcoal)]">
+                      每日 {status?.practiceLimit ?? 3} 次
+                    </td>
+                    {plans.map((p) => (
+                      <td key={p.code} className="px-4 py-3 font-semibold text-[var(--matcha-700)]">
+                        不限次
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium">每日平台 AI 生题与批改</td>
+                    <td className="px-4 py-3 text-[var(--warm-charcoal)]">
+                      {status?.aiLimit && !status.isMember ? status.aiLimit : 3} 次 / 天
+                    </td>
+                    {plans.map((p) => (
+                      <td key={p.code} className="px-4 py-3 font-bold">
+                        {p.dailyAiLimit} 次 / 天
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium">单次平台 AI 最高出题</td>
+                    <td className="px-4 py-3 text-[var(--warm-charcoal)]">20 题（局部练习）</td>
+                    {plans.map((p) => (
+                      <td key={p.code} className="px-4 py-3 font-bold">
+                        {p.maxQuestionsPerTask ?? 40} 题
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium">赠送平台 AI 总额度</td>
+                    <td className="px-4 py-3 text-[var(--warm-charcoal)]">基础体验池</td>
+                    {plans.map((p) => {
+                      const perMonth = Math.round(
+                        (p.bonusTokens / 10000) / Math.max(1, p.durationDays / 30),
+                      );
+                      return (
+                        <td key={p.code} className="px-4 py-3 font-bold">
+                          {(p.bonusTokens / 10000).toFixed(0)} 万（约 {perMonth} 万/月）
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        )}
       </section>
 
       {/* Redemption Code + Personal QR Code Payment */}

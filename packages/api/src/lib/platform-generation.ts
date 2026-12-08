@@ -3,8 +3,14 @@ import { db, creditTransaction, generationJob, user, userCredit } from "@labas/d
 import type { GenerationInput } from "@labas/ai/schemas";
 import { encryptApiKey } from "./encryption";
 import { throwBadRequest, throwForbidden } from "./errors";
-import { consumeDailyAiQuotaInTx, getActiveSubscription } from "./entitlement";
-import { generationTokenBudget, PLATFORM_DAILY_LIMIT, PLATFORM_USER_DAILY_LIMIT, platformMaxQuestionsForUser } from "./generation-policy";
+import { consumeDailyAiQuotaInTx, getActiveSubscription, getBillingSettings, type PlanCode } from "./entitlement";
+import {
+  generationTokenBudget,
+  PLAN_DAILY_BUDGET_MULTIPLIER,
+  PLATFORM_DAILY_LIMIT,
+  PLATFORM_USER_DAILY_LIMIT,
+  platformMaxQuestionsForUser,
+} from "./generation-policy";
 
 export type PlatformGenerationInput = GenerationInput & {
   _isPlatformGeneration?: boolean;
@@ -23,7 +29,10 @@ export async function assertDailyAiBudget(tx: Parameters<Parameters<typeof db.tr
     or(gte(creditTransaction.createdAt, since), sql`${creditTransaction.type} = 'generation_reserve' and not exists (select 1 from credit_transaction settled where settled.type = 'generation_settlement' and settled.description = ${creditTransaction.description})`),
   ));
   const activeSub = await getActiveSubscription(tx, userId);
-  const personalDailyLimit = activeSub ? PLATFORM_USER_DAILY_LIMIT * 4 : PLATFORM_USER_DAILY_LIMIT;
+  const multiplier = activeSub
+    ? PLAN_DAILY_BUDGET_MULTIPLIER[activeSub.planCode] ?? 4
+    : 1;
+  const personalDailyLimit = PLATFORM_USER_DAILY_LIMIT * multiplier;
   if (Number(usage?.personal ?? 0) + budget > personalDailyLimit) throwBadRequest("Daily AI allowance reached. Try again tomorrow");
   if (Number(usage?.total ?? 0) + budget > PLATFORM_DAILY_LIMIT) throwBadRequest("Platform AI daily allowance reached. Try again tomorrow");
 }
@@ -46,12 +55,17 @@ export async function createGenerationJob(userId: string, input: PlatformGenerat
     }
     const budget = input._isPlatformGeneration ? generationTokenBudget(input) : 0;
     if (budget) {
-      const activeSub = await getActiveSubscription(tx, userId);
-      const maxQuestions = platformMaxQuestionsForUser(Boolean(activeSub));
+      const [activeSub, settings] = await Promise.all([
+        getActiveSubscription(tx, userId),
+        getBillingSettings(tx),
+      ]);
+      const planCode = activeSub?.planCode as PlanCode | undefined;
+      const planMax = planCode && settings.plans[planCode] ? settings.plans[planCode].maxQuestionsPerTask : null;
+      const maxQuestions = platformMaxQuestionsForUser(Boolean(activeSub), planCode, planMax);
       if (input.questionCount > maxQuestions) {
         throwBadRequest(
           activeSub
-            ? `Platform AI supports at most ${maxQuestions} questions per task for members`
+            ? `当前会员套餐单次平台 AI 最多支持 ${maxQuestions} 题，升级更高档套餐或使用个人 API Key 可出更多题`
             : `Platform AI supports at most ${maxQuestions} questions per task`,
         );
       }

@@ -52,13 +52,19 @@ type JobRow = {
   completedAt: string | Date | null;
 };
 
-function formatDate(dateStr: string | Date | null) {
+function formatDate(dateStr: string | Date | null, locale = "zh-CN") {
   if (!dateStr) return "-";
-  return new Date(dateStr).toLocaleDateString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(dateStr).toLocaleString(locale === "zh-CN" ? "zh-CN" : locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+function localizeJobError(message: string, locale: string): string {
+  if (locale !== "zh-CN") return message;
+  if (message.includes("Gagal menghubungi API provider")) return "连接 AI 服务商失败，请检查接口地址、密钥或网络代理";
+  if (message.includes("API key")) return "API 密钥无效或未配置";
+  return message;
 }
 
 function AdminJobs() {
-  const { ui } = useLocale();
+  const { ui, locale } = useLocale();
   const s = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const page = s.page;
@@ -102,7 +108,7 @@ function AdminJobs() {
   );
 
   function handleCancel(jobId: string) {
-    if (!confirm("Cancel this job?")) return;
+    if (!confirm(locale === "zh-CN" ? "确定要取消这项生成任务吗？" : "Cancel this job?")) return;
     cancelMutation.mutate({ jobId });
   }
 
@@ -132,7 +138,7 @@ function AdminJobs() {
     { id: "exam", header: "Exam", size: "w-[10%]", cell: ({ row }) => <span className="text-xs">{row.examTypeId ?? "-"}</span> },
     {
       id: "mode", header: "Mode", size: "w-[10%]",
-      cell: ({ row }) => <span className="text-xs">{row.mode ?? "-"}</span>,
+      cell: ({ row }) => <span className="text-xs">{row.mode ? ui(row.mode) : "-"}</span>,
     },
     {
       id: "progress",
@@ -155,7 +161,7 @@ function AdminJobs() {
         <div className="flex flex-col gap-0.5">
           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full inline-block w-fit ${statusColor(row.status)}`}>{ui(row.status)}</span>
           {row.status === "failed" && row.errorMessage && (
-            <span className="text-[10px] text-[var(--clay-red)] truncate max-w-[140px]" title={row.errorMessage}>{row.errorMessage}</span>
+            <span className="text-[10px] text-[var(--clay-red)] truncate max-w-[160px]" title={row.errorMessage}>{localizeJobError(row.errorMessage, locale)}</span>
           )}
         </div>
       ),
@@ -168,20 +174,20 @@ function AdminJobs() {
         let label = key ?? "-";
         if (key === "free_credit") { cls = "bg-[var(--slushie-500)]/20 text-[var(--slushie-800)]"; label = "Free Credit"; }
         else if (key === "byok") { cls = "bg-[var(--ube-300)]/30 text-[var(--ube-800)]"; label = "BYOK"; }
-        return <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cls}`}>{label}</span>;
+        return <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cls}`}>{ui(label)}</span>;
       },
     },
     {
       id: "completed",
       header: "Completed",
       size: "w-[12%]",
-      cell: ({ row }) => <span className="text-xs text-[var(--warm-charcoal)]">{formatDate(row.completedAt)}</span>,
+      cell: ({ row }) => <span className="text-xs text-[var(--warm-charcoal)]">{formatDate(row.completedAt, locale)}</span>,
     },
     {
       id: "created",
       header: "Created",
       size: "w-[12%]",
-      accessorFn: (j) => <span className="text-xs text-[var(--warm-charcoal)]">{formatDate(j.createdAt)}</span>,
+      accessorFn: (j) => <span className="text-xs text-[var(--warm-charcoal)]">{formatDate(j.createdAt, locale)}</span>,
     },
   ];
 
@@ -214,7 +220,7 @@ function AdminJobs() {
               }`}
               aria-pressed={status === s}
             >
-              {s === "all" ? "All" : s.replace(/_/g, " ")}
+              {s === "all" ? ui("All") : ui(s)}
             </button>
           ))}
         </div>
@@ -283,7 +289,7 @@ function AdminJobs() {
                   </div>
                   <div className="bg-[var(--pure-white)] rounded-[var(--radius-xl)] p-4 border border-[var(--oat-border)]">
                     <p className="text-xs text-[var(--warm-charcoal)] mb-1"><LocalizedText source={"Mode"} /></p>
-                    <p className="text-sm font-medium text-[var(--clay-black)]">{detailJob.mode ?? "-"}</p>
+                    <p className="text-sm font-medium text-[var(--clay-black)]">{detailJob.mode ? ui(detailJob.mode) : "-"}</p>
                   </div>
                   <div className="bg-[var(--pure-white)] rounded-[var(--radius-xl)] p-4 border border-[var(--oat-border)]">
                     <p className="text-xs text-[var(--warm-charcoal)] mb-1"><LocalizedText source={"Section"} /></p>
@@ -317,7 +323,7 @@ function AdminJobs() {
                   </div>
                   <div className="bg-[var(--pure-white)] rounded-[var(--radius-xl)] p-4 border border-[var(--oat-border)]">
                     <p className="text-xs text-[var(--warm-charcoal)] mb-1"><LocalizedText source={"Created"} /></p>
-                    <p className="text-sm text-[var(--clay-black)]">{formatDate(detailJob.createdAt)}</p>
+                    <p className="text-sm text-[var(--clay-black)]">{formatDate(detailJob.createdAt, locale)}</p>
                   </div>
                 </div>
 
@@ -328,7 +334,7 @@ function AdminJobs() {
                       <MaterialIcon name="error" className="text-sm" />
                       <LocalizedText source={"Error"} />
                     </p>
-                    <p className="text-sm text-[var(--clay-red)] whitespace-pre-wrap">{detailJob.errorMessage}</p>
+                    <p className="text-sm text-[var(--clay-red)] whitespace-pre-wrap">{localizeJobError(detailJob.errorMessage, locale)}</p>
                   </div>
                 )}
               </div>

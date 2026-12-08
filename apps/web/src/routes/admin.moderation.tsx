@@ -79,7 +79,7 @@ type PackageRow = {
 const PAGE_SIZE = 30;
 
 function QuestionsView() {
-  const { ui } = useLocale();
+  const { ui, locale } = useLocale();
   const s = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const page = s.q_page;
@@ -158,14 +158,14 @@ function QuestionsView() {
         if (key === "free_credit") { cls = "bg-[var(--slushie-500)]/20 text-[var(--slushie-800)]"; label = "Free Credit"; }
         else if (key === "byok") { cls = "bg-[var(--ube-300)]/30 text-[var(--ube-800)]"; label = "BYOK"; }
         else if (key === "manual") { cls = "bg-[var(--oat-light)] text-[var(--warm-charcoal)]"; label = "Manual"; }
-        return <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cls}`}>{label}</span>;
+        return <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cls}`}>{ui(label)}</span>;
       },
     },
     {
       id: "visibility", header: "Visibility", size: "w-[10%]",
       cell: ({ row }) => (<span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${row.isPublic ? "bg-[var(--matcha-300)] text-[var(--matcha-800)]" : "bg-[var(--oat-border)] text-[var(--warm-charcoal)]"}`}><LocalizedValue value={row.isPublic ? "Public" : "Private"} /></span>),
     },
-    { id: "created", header: "Created", size: "w-[12%]", cell: ({ row }) => <span className="text-xs text-[var(--warm-charcoal)]">{new Date(row.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span> },
+    { id: "created", header: "Created", size: "w-[12%]", cell: ({ row }) => <span className="text-xs text-[var(--warm-charcoal)]">{new Date(row.createdAt).toLocaleDateString(locale === "zh-CN" ? "zh-CN" : locale, { day: "numeric", month: "short" })}</span> },
   ];
 
   return (
@@ -223,7 +223,7 @@ function QuestionsView() {
 }
 
 function PackagesView() {
-  const { ui } = useLocale();
+  const { ui, locale } = useLocale();
   const s = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const page = s.p_page;
@@ -293,7 +293,7 @@ function PackagesView() {
     { id: "exam", header: "Exam", size: "w-[10%]", cell: ({ row }) => <span className="text-xs">{row.examTypeId}</span> },
     { id: "questions", header: "Qs", size: "w-[8%]", cell: ({ row }) => <span className="text-xs">{row.totalQuestions}</span> },
     { id: "visibility", header: "Visibility", size: "w-[12%]", cell: ({ row }) => (<span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${row.isPublic ? "bg-[var(--matcha-300)] text-[var(--matcha-800)]" : "bg-[var(--oat-border)] text-[var(--warm-charcoal)]"}`}><LocalizedValue value={row.isPublic ? "Public" : "Private"} /></span>) },
-    { id: "created", header: "Created", size: "w-[12%]", cell: ({ row }) => <span className="text-xs text-[var(--warm-charcoal)]">{new Date(row.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}</span> },
+    { id: "created", header: "Created", size: "w-[12%]", cell: ({ row }) => <span className="text-xs text-[var(--warm-charcoal)]">{new Date(row.createdAt).toLocaleDateString(locale === "zh-CN" ? "zh-CN" : locale, { day: "numeric", month: "short" })}</span> },
   ];
 
   return (

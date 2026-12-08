@@ -17,7 +17,6 @@ import { UpgradeDialog, isQuotaErrorMessage, stripQuotaCode } from "@/components
 import { aiServiceCopy, aiServiceError } from "@/lib/ai-service-copy";
 import {
   generationTokenBudget,
-  PLATFORM_MEMBER_MAX_QUESTIONS,
   platformMaxQuestionsForUser,
 } from "@labas/api/lib/generation-policy";
 import { LocalizedValue } from "@/components/ui/LocalizedText";
@@ -85,7 +84,11 @@ export function RouteComponent() {
   const billingStatus = useQuery(trpc.billing.getStatus.queryOptions());
   const isMember = billingStatus.data?.isMember === true;
   const maxAllowedQuestions = useFreeCredits
-    ? platformMaxQuestionsForUser(isMember)
+    ? platformMaxQuestionsForUser(
+        isMember,
+        billingStatus.data?.planCode,
+        billingStatus.data?.aiMaxQuestionsPerTask,
+      )
     : BYOK_MAX_QUESTIONS;
 
   const [upgradeOpen, setUpgradeOpen] = useState(false);
@@ -555,7 +558,11 @@ export function RouteComponent() {
               {" · "}
               单次最高{" "}
               <strong className="text-[var(--matcha-700)]">
-                {platformMaxQuestionsForUser(isMember)} 题
+                {platformMaxQuestionsForUser(
+                  isMember,
+                  billingStatus.data?.planCode,
+                  billingStatus.data?.aiMaxQuestionsPerTask,
+                )} 题
               </strong>
               （包含 AI 生成题目与作文/口语批改，每日 0 点重置）
             </span>
@@ -736,7 +743,7 @@ export function RouteComponent() {
               {questionPresets.map((p) => {
                 const exceedsLimit = p.value > maxAllowedQuestions;
                 const needsMember =
-                  exceedsLimit && useFreeCredits && p.value <= PLATFORM_MEMBER_MAX_QUESTIONS;
+                  exceedsLimit && useFreeCredits && p.value <= 80;
                 const isActive = questionCount === p.value && !exceedsLimit;
                 return (
                   <button
@@ -748,7 +755,7 @@ export function RouteComponent() {
                     disabled={exceedsLimit}
                     title={
                       needsMember
-                        ? "普通用户平台 AI 单次最多 20 题，升级会员可一次生成最高 40 题"
+                        ? `当前档位单次最高 ${maxAllowedQuestions} 题，升级更高档会员可解锁单次最高 80 题`
                         : exceedsLimit
                           ? `超出当前单次上限（${maxAllowedQuestions} 题），可切换个人 API Key 或分次练习`
                           : undefined
@@ -792,8 +799,8 @@ export function RouteComponent() {
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--warm-charcoal)] bg-[var(--oat-light)]/60 px-3.5 py-2.5 rounded-[var(--radius-md)]">
                   <span>
                     {!isMember
-                      ? "提示：普通用户平台 AI 单次最多 20 题；开通会员可一键生成最高 40 题（覆盖雅思/托福单科完整真题），超过 40 题的大卷可使用个人 API Key 或分次练习。"
-                      : "提示：会员平台 AI 单次最多 40 题；超过 40 题的超长全卷（如 50~100 题）可展开上方「高级选项」使用个人 API Key，或分科目逐科模考。"}
+                      ? "提示：普通用户平台 AI 单次最多 20 题；开通会员按套餐单次可解锁 40~80 题，超过上限的大卷可使用个人 API Key 或分次练习。"
+                      : `提示：当前会员套餐平台 AI 单次最多 ${maxAllowedQuestions} 题（年卡最高 80 题）；更长全卷可展开上方「高级选项」使用个人 API Key。`}
                   </span>
                   {!isMember && (
                     <Link

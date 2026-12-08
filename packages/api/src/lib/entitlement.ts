@@ -19,6 +19,7 @@ export interface PlanDefinition {
   durationDays: number;
   priceYuan: number;
   dailyAiLimit: number;
+  maxQuestionsPerTask: number;
   bonusTokens: number;
   description: string;
 }
@@ -44,32 +45,35 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   plans: {
     monthly: {
       code: "monthly",
-      name: "月度会员",
+      name: "月度冲刺卡",
       durationDays: 30,
-      priceYuan: 29,
-      dailyAiLimit: 20,
-      bonusTokens: 300_000,
-      description: "适合短期冲刺或先体验一个月，全站固定题库不限次畅刷。",
+      priceYuan: 39,
+      dailyAiLimit: 15,
+      maxQuestionsPerTask: 40,
+      bonusTokens: 400_000,
+      description: "适合考前 1 个月短期冲刺：全站公开题库不限次刷，单次支持最高 40 题整科真题模考。",
     },
     half_year: {
       code: "half_year",
       name: "半年备考卡",
       badge: "最划算 · 主推",
       durationDays: 180,
-      priceYuan: 119,
-      dailyAiLimit: 30,
-      bonusTokens: 2_000_000,
-      description: "契合 3~6 个月完整备考周期，折合每月不到 20 元。",
+      priceYuan: 139,
+      dailyAiLimit: 35,
+      maxQuestionsPerTask: 60,
+      bonusTokens: 3_600_000,
+      description: "折合约 ¥23.2/月：每日 AI 次数提升至 35 次，单次支持 60 题长卷，月均赠额为月卡 1.5 倍。",
     },
     yearly: {
       code: "yearly",
       name: "年度畅学卡",
-      badge: "全年省心",
+      badge: "尊享高配",
       durationDays: 365,
-      priceYuan: 199,
-      dailyAiLimit: 50,
-      bonusTokens: 5_000_000,
-      description: "全年无限刷题 + 每日最高 50 次 AI 生题与作文口语批改。",
+      priceYuan: 219,
+      dailyAiLimit: 80,
+      maxQuestionsPerTask: 80,
+      bonusTokens: 10_000_000,
+      description: "折合约 ¥18.0/月：每日 80 次 AI + 单次 80 题多科联考大卷，千万级平台额度全年安心备考。",
     },
   },
   authorContact: {
@@ -157,6 +161,10 @@ export async function getBillingSettings(
           ...(typeof override.dailyAiLimit === "number" &&
           override.dailyAiLimit >= 1
             ? { dailyAiLimit: Math.floor(override.dailyAiLimit) }
+            : {}),
+          ...(typeof override.maxQuestionsPerTask === "number" &&
+          override.maxQuestionsPerTask >= 20
+            ? { maxQuestionsPerTask: Math.min(120, Math.floor(override.maxQuestionsPerTask)) }
             : {}),
           ...(typeof override.bonusTokens === "number" &&
           override.bonusTokens >= 0
@@ -275,6 +283,7 @@ export async function getUserEntitlement(userId: string, now = new Date()) {
 
   const aiLimit = activePlan ? activePlan.dailyAiLimit : settings.freeDailyAiLimit;
   const aiRemaining = Math.max(0, aiLimit - aiUsed);
+  const aiMaxQuestionsPerTask = activePlan ? activePlan.maxQuestionsPerTask : 20;
 
   return {
     isMember,
@@ -289,6 +298,7 @@ export async function getUserEntitlement(userId: string, now = new Date()) {
     aiUsed,
     aiLimit,
     aiRemaining,
+    aiMaxQuestionsPerTask,
     plans: PLAN_CODES.map((code) => settings.plans[code]),
     authorContact: settings.authorContact,
   };

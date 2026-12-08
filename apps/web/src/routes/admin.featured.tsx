@@ -463,7 +463,7 @@ function PackageCardItem({
             </span>
           )}
           <span className="text-[var(--warm-silver)]">·</span>
-          <span>{new Date(pkg.createdAt ?? "").toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}</span>
+          <span>{new Date(pkg.createdAt ?? "").toLocaleDateString("zh-CN", { day: "numeric", month: "short", year: "numeric" })}</span>
         </div>
       </div>
 
